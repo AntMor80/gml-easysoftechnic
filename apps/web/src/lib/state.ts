@@ -14,6 +14,15 @@ export interface Item {
   attrs?: Record<string, string | number | undefined>;
 }
 
+/** Datos del expediente (trabajo) que se guardan junto con la geometría. */
+export interface ExpedienteMeta {
+  id: string;
+  nombre: string;
+  cliente?: string;
+  notas?: string;
+  creado: string;
+}
+
 export interface State {
   epsg: number;
   items: Item[];
@@ -22,6 +31,9 @@ export interface State {
   messages: { kind: 'info' | 'error'; text: string; at: number }[];
   /** Geometrías anteriores para deshacer ediciones (las más recientes al final). */
   history?: { uid: string; polygons: Polygon[] }[];
+  expediente?: ExpedienteMeta;
+  /** Datos del trabajo para los informes (cliente, municipio, finca registral…). */
+  job?: Record<string, string>;
 }
 
 export type Action =
@@ -30,6 +42,10 @@ export type Action =
   /** Cambio de geometría que se puede deshacer. */
   | { type: 'geometry'; uid: string; polygons: Polygon[] }
   | { type: 'undo' }
+  /** Abre un expediente: sustituye todo el trabajo actual. */
+  | { type: 'load'; epsg: number; items: Item[]; expediente?: ExpedienteMeta; job?: Record<string, string> }
+  | { type: 'expediente'; expediente?: ExpedienteMeta }
+  | { type: 'job'; job: Record<string, string> }
   | { type: 'remove'; uid: string }
   | { type: 'select'; uid?: string }
   | { type: 'epsg'; epsg: number }
@@ -61,6 +77,12 @@ export function reducer(s: State, a: Action): State {
       if (!last) return s;
       return { ...s, items: s.items.map((i) => (i.uid === last.uid ? { ...i, polygons: last.polygons } : i)), history: h.slice(0, -1), selected: last.uid };
     }
+    case 'load':
+      return { ...initialState, epsg: a.epsg, items: a.items, expediente: a.expediente, job: a.job, selected: a.items[0]?.uid };
+    case 'expediente':
+      return { ...s, expediente: a.expediente };
+    case 'job':
+      return { ...s, job: a.job };
     case 'remove':
       return { ...s, items: s.items.filter((i) => i.uid !== a.uid), selected: s.selected === a.uid ? undefined : s.selected, issues: s.issues.filter((i) => i.uid !== a.uid) };
     case 'select':

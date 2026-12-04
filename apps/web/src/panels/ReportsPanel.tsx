@@ -5,7 +5,7 @@ import {
   surfaceCertificateDefinition, validationReportDefinition, writeBuildingGml, writeParcelGml, coordinatesWorkbook, vertexTable,
   vertexTableCsv, toKml, type ReportData, affectionReportDefinition, neighbourEffects,
 } from '@gml/core';
-import type { State } from '../lib/state';
+import type { Action, State } from '../lib/state';
 import { download, safeName } from '../lib/download';
 import { pdfBlob } from '../lib/pdf';
 import { charge } from '../lib/credits';
@@ -25,8 +25,16 @@ function loadAuthor(): Partial<Form> {
   try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Form>; } catch { return {}; }
 }
 
-export function ReportsPanel({ state }: { state: State }) {
-  const [f, setF] = useState<Form>({ ...empty, ...loadAuthor() });
+const AUTHOR_KEYS = ['nombre', 'titulacion', 'colegio', 'numeroColegiado', 'email', 'telefono'] as const;
+
+export function ReportsPanel({ state, dispatch }: { state: State; dispatch?: React.Dispatch<Action> }) {
+  const [f, setF] = useState<Form>({ ...empty, ...loadAuthor(), ...(state.job as Partial<Form> | undefined) });
+  // Los datos del trabajo (no los del técnico) viajan con el expediente.
+  useEffect(() => {
+    const job = Object.fromEntries(Object.entries(f).filter(([k, v]) => !(AUTHOR_KEYS as readonly string[]).includes(k) && v)) as Record<string, string>;
+    if (JSON.stringify(job) !== JSON.stringify(state.job ?? {})) dispatch?.({ type: 'job', job });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f]);
   const [busy, setBusy] = useState('');
   useEffect(() => {
     try {

@@ -109,3 +109,14 @@ table.mini { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4p
 table.mini th, table.mini td { text-align: left; padding: 3px 4px; border-bottom: 1px solid #e3e7ee; }
 table.mini td.warn { color: var(--warn); font-weight: 600; }
 table.mini td.ok { color: #1e7d32; }
+.help.exp { width: min(860px, 100%); height: auto; max-height: 90vh; }
+.exp-body { overflow: auto; padding: 8px 18px 18px; display: grid; gap: 8px; }
+.exp-body input, .exp-body textarea { width: 100%; margin: 3px 0; }
+.row-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.row-buttons button { flex: none; }
+button.danger { background: #c0392b; color: #fff; border-color: #c0392b; }
+button.link { background: none; border: none; color: var(--accent, #1f5fbf); text-decoration: underline; padding: 0; cursor: pointer; }
+table.mini tr.sel td { background: rgba(31,95,191,.08); }
+td.nowrap { white-space: nowrap; }
+.exp-btn { text-align: center; }
+.help-btn2 { text-align: center; }

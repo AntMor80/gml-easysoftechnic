@@ -13,6 +13,8 @@ import { AccountPanel } from './panels/AccountPanel';
 import { CatastroPanel } from './panels/CatastroPanel';
 import { OperationsPanel } from './panels/OperationsPanel';
 import { HelpPanel, type HelpSection } from './panels/HelpPanel';
+import { ExpedientesPanel } from './panels/ExpedientesPanel';
+import { AUTOSAVE_ID, parseExpediente, saveLocal, serialize } from './lib/expedientes';
 import { useAccount } from './lib/account';
 import { LicensePanel } from './panels/LicensePanel';
 import { desktop, setDesktopModules, type DesktopLicense } from './lib/desktop';
@@ -77,6 +79,17 @@ export function App() {
   const [clicked, setClicked] = useState<[number, number]>();
   const [help, setHelp] = useState<HelpSection | null>(null);
   const [mode, setMode] = useState<MapMode>('select');
+  const [expOpen, setExpOpen] = useState(false);
+  // Guardado automático: el expediente abierto y, siempre, la última sesión (para recuperarla).
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (state.items.length) {
+        void saveLocal(serialize(state, { id: AUTOSAVE_ID, nombre: 'Última sesión', creado: new Date().toISOString() })).catch(() => undefined);
+      }
+      if (state.expediente) void saveLocal(serialize(state, state.expediente)).catch(() => undefined);
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [state.items, state.epsg, state.job, state.expediente]); // eslint-disable-line react-hooks/exhaustive-deps
   const drawn = useRef(0);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -97,6 +110,12 @@ export function App() {
     async (files: FileList | File[]) => {
       for (const file of Array.from(files)) {
         try {
+          if (/\.gmlexp$/i.test(file.name)) {
+            const e = parseExpediente(await file.text());
+            dispatch({ type: 'load', epsg: e.epsg, items: e.items, expediente: e.meta, job: e.job });
+            dispatch({ type: 'message', kind: 'info', text: `Expediente «${e.meta.nombre}» abierto.` });
+            continue;
+          }
           const r = await loadFile(file, state.epsg);
           if (r.epsg && r.epsg !== state.epsg) {
             dispatch({ type: 'epsg', epsg: r.epsg });
@@ -155,7 +174,8 @@ export function App() {
           </details>
           <button onClick={() => setFitKey((k) => k + 1)} disabled={!state.items.length}>Ver todo</button>
         </div>
-        <button className="help-btn" onClick={() => setHelp(tab as HelpSection)} title="Cómo funciona cada apartado">Ayuda</button>
+        <button className="help-btn exp-btn" onClick={() => setExpOpen(true)} title="Guardar el trabajo o abrir uno guardado">{state.expediente ? `Expediente: ${state.expediente.nombre.slice(0, 24)}` : 'Expedientes'}</button>
+        <button className="help-btn2" onClick={() => setHelp(tab as HelpSection)} title="Cómo funciona cada apartado">Ayuda</button>
         <button className="credits" onClick={() => setTab('account')}>
           {desktop ? (lic?.status === 'ok' ? `Licencia: ${lic.modules.length} módulo(s)` : 'Sin licencia') : account.online === false ? 'Modo desarrollo · sin cobro' : account.me ? `${account.me.user.credits} créditos` : account.online ? 'Entrar' : '…'}
         </button>
@@ -184,18 +204,19 @@ export function App() {
           {tab === 'ops' && <OperationsPanel state={state} dispatch={dispatch} setMode={setMode} mode={mode} />}
           {tab === 'gml' && <GmlPanel state={state} dispatch={dispatch} />}
           {tab === 'export' && <ExportPanel state={state} />}
-          {tab === 'reports' && <ReportsPanel state={state} />}
+          {tab === 'reports' && <ReportsPanel state={state} dispatch={dispatch} />}
           {tab === 'catastro' && <CatastroPanel state={state} dispatch={dispatch} clicked={clicked} onFit={() => setFitKey((k) => k + 1)} />}
           {tab === 'account' && (desktop ? <LicensePanel lic={lic} notify={notify} /> : <AccountPanel account={account} notify={notify} />)}
         </aside>
       </main>
+      {expOpen && <ExpedientesPanel state={state} dispatch={dispatch} onClose={() => setExpOpen(false)} onLoaded={() => setFitKey((k) => k + 1)} />}
       {help && <HelpPanel section={help} onClose={() => setHelp(null)} />}
       {state.messages.length > 0 && (
         <div className="toasts" onClick={() => dispatch({ type: 'clearMessages' })} title="Pulsa para cerrar">
           {state.messages.map((m, i) => <div key={i} className={m.kind}>{m.text}</div>)}
         </div>
       )}
-      <input ref={input} type="file" multiple hidden accept=".gml,.xml,.dxf,.txt,.csv,.geojson,.json" onChange={(e) => { if (e.target.files) void open(e.target.files); e.target.value = ''; }} />
+      <input ref={input} type="file" multiple hidden accept=".gml,.xml,.dxf,.txt,.csv,.geojson,.json,.gmlexp" onChange={(e) => { if (e.target.files) void open(e.target.files); e.target.value = ''; }} />
     </div>
   );
 }

@@ -10,4 +10,5 @@ export function download(name: string, content: string | Uint8Array | Blob, mime
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export const safeName = (s: string) => s.replace(/[^\w.-]+/g, '_').slice(0, 80) || 'archivo';
+/** Nombre de archivo seguro: sin tildes ni símbolos (algunos navegadores rechazan otros caracteres). */
+export const safeName = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').slice(0, 80) || 'archivo';
