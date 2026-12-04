@@ -23,3 +23,24 @@ describe('levantamientos', () => {
     expect(p[1]!.x).toBe(40001);
   });
 });
+
+import { builtArea, parseGml, writeBuildingGml } from '../src/index.js';
+describe('edificio por plantas', () => {
+  it('escribe volúmenes (BuildingPart) y calcula la superficie construida', () => {
+    const sq = (x0: number, y0: number, x1: number, y1: number) => ({ exterior: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] as [number, number][], interiors: [] });
+    const b = {
+      id: '1234567VK1234S', polygons: [sq(0, 0, 20, 10)], numberOfFloorsAboveGround: 3, conditionOfConstruction: 'functional' as const,
+      parts: [
+        { id: 'a', polygons: [sq(0, 0, 10, 10)], numberOfFloorsAboveGround: 3, numberOfFloorsBelowGround: 1 },
+        { id: 'b', polygons: [sq(10, 0, 20, 10)], numberOfFloorsAboveGround: 1, numberOfFloorsBelowGround: 0 },
+      ],
+    };
+    expect(builtArea(b)).toBe(500);
+    const xml = writeBuildingGml([b], [], { epsg: 25830 });
+    expect(xml).toContain('numberReturned="3"');
+    expect(xml).toContain('gml:id="ES.LOCAL.BU.1234567VK1234S_part2"');
+    const p = parseGml(xml);
+    expect(p.features.map((f) => f.kind)).toEqual(['Building', 'BuildingPart', 'BuildingPart']);
+    expect(p.features[1]!.attributes.numberOfFloorsBelowGround).toBe('1');
+  });
+});

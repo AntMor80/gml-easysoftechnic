@@ -4,7 +4,7 @@ export * from './crs.js';
 export * from './validate.js';
 export { writeParcelGml, parcelMemberXml } from './gml/writeParcel.js';
 export type { WriteOptions } from './gml/writeParcel.js';
-export { writeBuildingGml, buildingFootprintArea } from './gml/writeBuilding.js';
+export { writeBuildingGml, buildingFootprintArea, builtArea } from './gml/writeBuilding.js';
 export { parseGml } from './gml/parse.js';
 export type { GmlFeature, ParsedGml, FeatureKind } from './gml/parse.js';
 export { convertParcelGmlToV4 } from './gml/convert.js';

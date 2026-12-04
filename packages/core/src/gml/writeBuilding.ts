@@ -1,6 +1,6 @@
 import { orientPolygon, roundPolygon, totalArea } from '../geometry.js';
 import { srsUri } from '../crs.js';
-import type { Building, OtherConstruction, Polygon } from '../types.js';
+import type { Building, BuildingPart, OtherConstruction, Polygon } from '../types.js';
 import { esc, posList, timeStamp } from './xml.js';
 import type { WriteOptions } from './writeParcel.js';
 
@@ -91,6 +91,46 @@ ${gfa}
 </member>`;
 }
 
+/** Volumen del edificio (BuildingPart) con sus plantas sobre y bajo rasante. */
+export function buildingPartMemberXml(b: Building, part: BuildingPart, index: number, opts: WriteOptions): string {
+  const dec = opts.coordDecimals ?? 2;
+  const srs = srsUri(opts.epsg);
+  const localId = `${b.id}_part${index}`;
+  const fid = `ES.LOCAL.BU.${localId}`;
+  return `<member>
+<bu-ext2d:BuildingPart gml:id="${esc(fid)}">
+<bu-core2d:beginLifespanVersion ${NIL}></bu-core2d:beginLifespanVersion>
+<bu-core2d:conditionOfConstruction>${b.conditionOfConstruction}</bu-core2d:conditionOfConstruction>
+<bu-core2d:endLifespanVersion ${NIL}></bu-core2d:endLifespanVersion>
+<bu-core2d:inspireId>
+<Identifier xmlns="http://inspire.ec.europa.eu/schemas/base/3.3">
+<localId>${esc(localId)}</localId>
+<namespace>ES.LOCAL.BU</namespace>
+</Identifier>
+</bu-core2d:inspireId>
+<bu-ext2d:geometry>
+<bu-core2d:BuildingGeometry>
+<bu-core2d:geometry>
+${multiSurface(part.polygons, fid, srs, dec, true)}
+</bu-core2d:geometry>
+<bu-core2d:horizontalGeometryEstimatedAccuracy uom="m" ${NIL}></bu-core2d:horizontalGeometryEstimatedAccuracy>
+<bu-core2d:horizontalGeometryReference>footPrint</bu-core2d:horizontalGeometryReference>
+<bu-core2d:referenceGeometry>true</bu-core2d:referenceGeometry>
+</bu-core2d:BuildingGeometry>
+</bu-ext2d:geometry>
+<bu-ext2d:numberOfFloorsAboveGround>${part.numberOfFloorsAboveGround}</bu-ext2d:numberOfFloorsAboveGround>
+<bu-ext2d:heightBelowGround uom="m" ${NIL}></bu-ext2d:heightBelowGround>
+<bu-ext2d:numberOfFloorsBelowGround>${part.numberOfFloorsBelowGround}</bu-ext2d:numberOfFloorsBelowGround>
+</bu-ext2d:BuildingPart>
+</member>`;
+}
+
+/** Superficie construida: suma de cada volumen por su número de plantas (sobre y bajo rasante). */
+export function builtArea(b: Pick<Building, 'polygons' | 'numberOfFloorsAboveGround' | 'numberOfFloorsBelowGround' | 'parts'>): number {
+  if (b.parts?.length) return b.parts.reduce((s, p) => s + totalArea(p.polygons) * (p.numberOfFloorsAboveGround + p.numberOfFloorsBelowGround), 0);
+  return totalArea(b.polygons) * (b.numberOfFloorsAboveGround + (b.numberOfFloorsBelowGround ?? 0));
+}
+
 export function otherConstructionMemberXml(c: OtherConstruction, index: number, opts: WriteOptions): string {
   const dec = opts.coordDecimals ?? 2;
   const srs = srsUri(opts.epsg);
@@ -125,9 +165,9 @@ export function writeBuildingGml(
   opts: WriteOptions,
 ): string {
   const ts = opts.timeStamp ?? timeStamp();
-  const n = buildings.length + others.length;
+  const n = buildings.reduce((s, b) => s + 1 + (b.parts?.length ?? 0), 0) + others.length;
   const members = [
-    ...buildings.map((b) => buildingMemberXml(b, opts)),
+    ...buildings.flatMap((b) => [buildingMemberXml(b, opts), ...(b.parts ?? []).map((p, i) => buildingPartMemberXml(b, p, i + 1, opts))]),
     ...others.map((c, i) => otherConstructionMemberXml(c, i + 1, opts)),
   ].join('\n');
   return `<?xml version="1.0" encoding="utf-8"?>

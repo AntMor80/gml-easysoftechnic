@@ -16,6 +16,7 @@ import { HelpPanel, type HelpSection } from './panels/HelpPanel';
 import { ExpedientesPanel } from './panels/ExpedientesPanel';
 import { AfeccionesPanel } from './panels/AfeccionesPanel';
 import { SurveyPanel } from './panels/SurveyPanel';
+import { IcucWizard } from './panels/IcucWizard';
 import { AFECCIONES, type AfeccionLayer } from '@gml/core';
 import { loadCustomWms, saveCustomWms } from './lib/afecciones';
 import { AUTOSAVE_ID, parseExpediente, saveLocal, serialize } from './lib/expedientes';
@@ -96,6 +97,7 @@ export function App() {
   const [mode, setMode] = useState<MapMode>('select');
   const [expOpen, setExpOpen] = useState(false);
   const [surveyOpen, setSurveyOpen] = useState(false);
+  const [icucOpen, setIcucOpen] = useState(false);
   // Guardado automático: el expediente abierto y, siempre, la última sesión (para recuperarla).
   useEffect(() => {
     const t = setTimeout(() => {
@@ -231,7 +233,7 @@ export function App() {
           {tab === 'vertices' && <VerticesPanel item={selected} dispatch={dispatch} />}
           {tab === 'validate' && <ValidationPanel state={state} dispatch={dispatch} />}
           {tab === 'ops' && <OperationsPanel state={state} dispatch={dispatch} setMode={setMode} mode={mode} />}
-          {tab === 'gml' && <GmlPanel state={state} dispatch={dispatch} />}
+          {tab === 'gml' && <GmlPanel state={state} dispatch={dispatch} onWizard={() => setIcucOpen(true)} />}
           {tab === 'export' && <ExportPanel state={state} />}
           {tab === 'reports' && <ReportsPanel state={state} dispatch={dispatch} afecciones={activeAfecciones} />}
           {tab === 'catastro' && (
@@ -243,6 +245,7 @@ export function App() {
           {tab === 'account' && (desktop ? <LicensePanel lic={lic} notify={notify} /> : <AccountPanel account={account} notify={notify} />)}
         </aside>
       </main>
+      {icucOpen && <IcucWizard state={state} dispatch={dispatch} onClose={() => setIcucOpen(false)} goTab={(t) => setTab(t)} setMode={setMode} />}
       {surveyOpen && <SurveyPanel dispatch={dispatch} onClose={() => setSurveyOpen(false)} onDone={() => setFitKey((k) => k + 1)} />}
       {expOpen && <ExpedientesPanel state={state} dispatch={dispatch} onClose={() => setExpOpen(false)} onLoaded={() => setFitKey((k) => k + 1)} />}
       {help && <HelpPanel section={help} onClose={() => setHelp(null)} />}

@@ -48,6 +48,17 @@ export interface Building {
   grossFloorArea?: number;
   numberOfBuildingUnits?: number;
   numberOfDwellings?: number;
+  numberOfFloorsBelowGround?: number;
+  /** Volúmenes con distinto número de plantas (BuildingPart). */
+  parts?: BuildingPart[];
+}
+
+/** Volumen de un edificio con su número de plantas sobre y bajo rasante. */
+export interface BuildingPart {
+  id: string;
+  polygons: Polygon[];
+  numberOfFloorsAboveGround: number;
+  numberOfFloorsBelowGround: number;
 }
 
 /** Otra construcción (piscina, etc.), sin recintos interiores. */

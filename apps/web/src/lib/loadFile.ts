@@ -17,6 +17,8 @@ export async function loadFile(file: File, epsg: number): Promise<LoadResult> {
   const base = name.replace(/\.[^.]+$/, '');
   if (ext === 'gml' || ext === 'xml') {
     const p = parseGml(text);
+    // Edificio con volúmenes: se trabaja con los volúmenes (y sus plantas); la huella total queda de referencia.
+    const hasParts = p.features.some((f) => f.kind === 'BuildingPart');
     return {
       epsg: p.epsg,
       warnings: p.warnings,
@@ -24,7 +26,7 @@ export async function loadFile(file: File, epsg: number): Promise<LoadResult> {
         uid: uid(),
         // Identificadores genéricos (p. ej. "A" de ParCatGML) se sustituyen por el nombre del archivo.
         id: f.localId && f.localId.length >= 3 ? f.localId : p.features.length > 1 ? `${base}_${f.localId ?? i + 1}` : base,
-        role: (f.kind === 'Building' ? 'edificio' : f.kind === 'OtherConstruction' ? 'piscina' : 'parcela') as Role,
+        role: (f.kind === 'Building' ? (hasParts ? 'referencia' : 'edificio') : f.kind === 'BuildingPart' ? 'edificio' : f.kind === 'OtherConstruction' ? 'piscina' : 'parcela') as Role,
         polygons: f.polygons,
         source: name,
         visible: true,

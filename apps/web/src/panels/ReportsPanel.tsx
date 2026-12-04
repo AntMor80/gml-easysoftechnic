@@ -7,6 +7,7 @@ import {
   STANDARD_SCALES, type PlanLayer, type Paper, type Orientation, type AfeccionLayer, wmsMapUrl,
 } from '@gml/core';
 import { catastroImage, pnoaImage, wmsFetch } from '../lib/mapImages';
+import { buildingSettings, makeBuildings } from '../lib/buildings';
 import type { Action, State } from '../lib/state';
 import { download, safeName } from '../lib/download';
 import { pdfBlob } from '../lib/pdf';
@@ -190,7 +191,7 @@ export function ReportsPanel({ state, dispatch, afecciones = [] }: { state: Stat
     const pools = state.items.filter((i) => i.role === 'piscina');
     const files: Record<string, Uint8Array> = {};
     if (parcels.length) files[`${base}_parcela.gml`] = strToU8(writeParcelGml(parcels.map((p) => ({ id: p.id, namespace: isValidCadastralReference(p.id) ? 'ES.SDGC.CP' : 'ES.LOCAL.CP', polygons: p.polygons })), { epsg: E }));
-    if (builds.length || pools.length) files[`${base}_edificio.gml`] = strToU8(writeBuildingGml(builds.map((b) => ({ id: b.id, polygons: b.polygons, numberOfFloorsAboveGround: 1, conditionOfConstruction: 'functional' })), pools.map((p) => ({ id: p.id, polygons: p.polygons })), { epsg: E }));
+    if (builds.length || pools.length) files[`${base}_edificio.gml`] = strToU8(writeBuildingGml(makeBuildings(state, buildingSettings(state)), pools.map((p) => ({ id: p.id, polygons: p.polygons })), { epsg: E }));
     files['coordenadas.csv'] = strToU8(vertexTableCsv(vertexTable(d.recintos), { epsg: E }));
     files['coordenadas.xlsx'] = coordinatesWorkbook(d.recintos, E);
     files['recintos.kml'] = strToU8(toKml(d.recintos, E));
