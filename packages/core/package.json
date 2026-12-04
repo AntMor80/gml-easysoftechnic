@@ -17,6 +17,10 @@
     "./catastro-urls": {
       "types": "./dist/catastroUrls.d.ts",
       "import": "./dist/catastroUrls.js"
+    },
+    "./afecciones": {
+      "types": "./dist/afecciones.d.ts",
+      "import": "./dist/afecciones.js"
     }
   },
   "scripts": {

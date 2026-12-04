@@ -26,3 +26,19 @@ describe('Helmert 2D', () => {
     back.exterior.forEach((p, i) => { expect(p[0]).toBeCloseTo(L.exterior[i]![0], 3); expect(p[1]).toBeCloseTo(L.exterior[i]![1], 3); });
   });
 });
+
+import { infoHasFeatures, wmsInfoUrl, AFECCIONES, isAllowedAfeccionUrl } from '../src/index.js';
+describe('afecciones', () => {
+  it('interpreta respuestas de GetFeatureInfo', () => {
+    expect(infoHasFeatures('{"type":"FeatureCollection","features":[]}')).toBe(false);
+    expect(infoHasFeatures('{"type":"FeatureCollection","features":[{"id":1}]}')).toBe(true);
+    expect(infoHasFeatures('<ServiceExceptionReport>x</ServiceExceptionReport>')).toBeUndefined();
+    expect(infoHasFeatures('<html><body><table><tr><th>a</th></tr></table></body></html>')).toBe(false);
+  });
+  it('construye consultas solo a servidores permitidos', () => {
+    const u = wmsInfoUrl(AFECCIONES[0]!, [0, 0, 10, 10], 25830, 101, 50, 50);
+    expect(u).toContain('QUERY_LAYERS=DPH_Estimado');
+    expect(AFECCIONES.every((l) => isAllowedAfeccionUrl(l.url))).toBe(true);
+    expect(isAllowedAfeccionUrl('https://evil.example/wms')).toBe(false);
+  });
+});

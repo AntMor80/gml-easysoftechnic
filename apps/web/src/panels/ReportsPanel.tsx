@@ -4,9 +4,9 @@ import {
   coordinateReportDefinition, coordinateReportDocx, docxToBuffer, graphicRepresentationDefinition, isValidCadastralReference,
   surfaceCertificateDefinition, validationReportDefinition, writeBuildingGml, writeParcelGml, coordinatesWorkbook, vertexTable,
   vertexTableCsv, toKml, type ReportData, affectionReportDefinition, neighbourEffects, sheetLayout, planSheetDefinition, backgroundPixels,
-  STANDARD_SCALES, type PlanLayer, type Paper, type Orientation,
+  STANDARD_SCALES, type PlanLayer, type Paper, type Orientation, type AfeccionLayer, wmsMapUrl,
 } from '@gml/core';
-import { catastroImage, pnoaImage } from '../lib/mapImages';
+import { catastroImage, pnoaImage, wmsFetch } from '../lib/mapImages';
 import type { Action, State } from '../lib/state';
 import { download, safeName } from '../lib/download';
 import { pdfBlob } from '../lib/pdf';
@@ -30,7 +30,7 @@ function loadAuthor(): Partial<Form> {
 
 const AUTHOR_KEYS = ['nombre', 'titulacion', 'colegio', 'numeroColegiado', 'email', 'telefono'] as const;
 
-export function ReportsPanel({ state, dispatch }: { state: State; dispatch?: React.Dispatch<Action> }) {
+export function ReportsPanel({ state, dispatch, afecciones = [] }: { state: State; dispatch?: React.Dispatch<Action>; afecciones?: AfeccionLayer[] }) {
   const [f, setF] = useState<Form>({ ...empty, ...loadAuthor(), ...(state.job as Partial<Form> | undefined) });
   // Los datos del trabajo (no los del técnico) viajan con el expediente.
   useEffect(() => {
@@ -149,6 +149,9 @@ export function ReportsPanel({ state, dispatch }: { state: State; dispatch?: Rea
     if (sheet.fondo === 'catastro' || sheet.fondo === 'ambos') {
       try { backgrounds.push(await catastroImage(req)); } catch { fallos.push('la cartografía del Catastro'); }
     }
+    for (const a of afecciones) {
+      try { backgrounds.push(await wmsFetch(wmsMapUrl(a, layout.extent, state.epsg, width, height), true)); } catch { fallos.push(`la capa «${a.label}»`); }
+    }
     const roleStyle = { parcela: ['#1f4e8c', 'rgba(31,78,140,0.10)'], edificio: ['#8e1b1b', 'rgba(142,27,27,0.25)'], piscina: ['#00838f', 'rgba(0,131,143,0.3)'] } as const;
     const layers: PlanLayer[] = [
       ...planItems.filter((i) => i.role === 'referencia').map((i) => ({ polygons: i.polygons, stroke: '#e67e22', label: i.id })),
@@ -163,8 +166,9 @@ export function ReportsPanel({ state, dispatch }: { state: State; dispatch?: Rea
       ...(roles.has('edificio') ? [{ color: '#8e1b1b', texto: 'Edificación' }] : []),
       ...(roles.has('piscina') ? [{ color: '#00838f', texto: 'Piscina / otras construcciones' }] : []),
       ...(roles.has('referencia') ? [{ color: '#e67e22', texto: 'Catastro / referencia' }] : []),
+      ...(afecciones.length ? [{ color: '#7f8c8d', texto: `Afecciones: ${afecciones.map((a) => a.label).join(', ')}` }] : []),
     ];
-    const fuentes = [backgrounds.length && (sheet.fondo === 'orto' || sheet.fondo === 'ambos') && !fallos.includes('la ortofoto del IGN') ? 'Ortofoto PNOA © IGN' : '', (sheet.fondo === 'catastro' || sheet.fondo === 'ambos') && !fallos.includes('la cartografía del Catastro') ? 'Cartografía © Dirección General del Catastro' : ''].filter(Boolean).join(' · ');
+    const fuentes = [backgrounds.length && (sheet.fondo === 'orto' || sheet.fondo === 'ambos') && !fallos.includes('la ortofoto del IGN') ? 'Ortofoto PNOA © IGN' : '', (sheet.fondo === 'catastro' || sheet.fondo === 'ambos') && !fallos.includes('la cartografía del Catastro') ? 'Cartografía © Dirección General del Catastro' : '', ...[...new Set(afecciones.map((a) => a.attribution))]].filter(Boolean).join(' · ');
     download(`${base}_plano_${sheet.paper}_1-${layout.scale}.pdf`, await pdfBlob(planSheetDefinition({
       layout, layers, backgrounds, leyenda, fuentes,
       titulo: sheet.titulo || 'Plano', numero: sheet.numero || undefined,

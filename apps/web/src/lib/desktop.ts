@@ -17,6 +17,7 @@ interface Bridge {
   openShop(): Promise<void>;
   fetchCatastro?(url: string): Promise<string>;
   fetchCatastroImage?(url: string): Promise<string>;
+  fetchWms?(url: string, asImage: boolean): Promise<string>;
   onLicenseChanged(cb: (l: DesktopLicense) => void): void;
   onShowLicense(cb: () => void): void;
   onShowHelp?(cb: () => void): void;

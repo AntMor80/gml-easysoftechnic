@@ -28,3 +28,30 @@ export async function catastroImage(m: MapRequest): Promise<string> {
   const q = new URLSearchParams({ bbox: m.bbox.join(','), epsg: String(m.epsg), width: String(m.width), height: String(m.height) });
   return image(`/api/catastro-mapa?${q}`, { credentials: 'same-origin' });
 }
+
+/**
+ * Servicios de afecciones: directo desde el navegador si el servidor lo permite (CORS);
+ * si no, a través del escritorio o del servidor propio.
+ */
+export async function wmsFetch(url: string, asImage: boolean): Promise<string> {
+  if (desktop?.fetchWms) return desktop.fetchWms(url, asImage);
+  const viaDirect = async () => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`El servicio no responde (error ${res.status})`);
+    return asImage ? toDataUrlChecked(res) : res.text();
+  };
+  try {
+    return await viaDirect();
+  } catch (e) {
+    if (location.protocol === 'file:' || DEV_MODE) throw e;
+    const res = await fetch(`/api/wms?${new URLSearchParams({ url })}`, { credentials: 'same-origin' });
+    if (!res.ok) throw new Error('El servicio no responde');
+    return asImage ? toDataUrlChecked(res) : res.text();
+  }
+}
+
+async function toDataUrlChecked(res: Response): Promise<string> {
+  const type = res.headers.get('content-type') ?? '';
+  if (!type.startsWith('image/')) throw new Error('El servicio no ha devuelto la imagen');
+  return toDataUrl(await res.blob());
+}

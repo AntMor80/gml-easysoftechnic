@@ -74,7 +74,7 @@ a { color: var(--accent); }
 .overlay-menu summary { cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; list-style: none; user-select: none; }
 .overlay-menu[open] summary { background: var(--line); }
 .overlay-list { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 240px; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
-.overlay-list label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.overlay-list label { display: flex; flex-direction: row; align-items: center; color: var(--text); gap: 6px; white-space: nowrap; }
 .overlay-list .historic { display: flex; flex-direction: column; gap: 6px; padding-left: 22px; }
 
 .account-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -123,3 +123,9 @@ td.nowrap { white-space: nowrap; }
 .logo-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 .logo-row img { max-height: 40px; max-width: 120px; border: 1px solid var(--line); background: #fff; }
 label.file-btn { display: inline-block; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 13px; background: var(--panel); }
+.overlay-sep { font-weight: 600; font-size: 12px; margin: 8px 0 2px; color: var(--muted, #555); border-top: 1px solid var(--line); padding-top: 6px; }
+.add-wms { margin-top: 6px; font-size: 12px; }
+.add-wms input { width: 100%; margin: 2px 0; }
+label.group-label { font-weight: 600; font-size: 12px; margin-top: 6px; display: block; }
+.overlay-list { max-height: 75vh; overflow: auto; }
+.overlay-list .add-wms { white-space: normal; }

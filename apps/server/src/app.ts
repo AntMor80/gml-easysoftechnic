@@ -22,6 +22,7 @@ import {
   type LicensePlan,
 } from '@gml/core/commerce';
 import { catastroMapUrl, catastroUrl, type CatastroQuery } from '@gml/core/catastro-urls';
+import { isAllowedAfeccionUrl } from '@gml/core/afecciones';
 import type { Config } from './config.js';
 import type { License, Store, User } from './store.js';
 import type { Mailer } from './mailer.js';
@@ -470,6 +471,27 @@ export function createApp({ cfg, store, mailer, payments, fetchText = defaultFet
       }
       if (!r.ok || !/^image\//.test(r.headers.get('content-type') ?? '')) throw new HttpError(502, 'El Catastro no ha devuelto la imagen');
       res.type(r.headers.get('content-type')!).send(Buffer.from(await r.arrayBuffer()));
+    }),
+  );
+
+  // Afecciones sectoriales: reenvía GetMap / GetFeatureInfo solo a los servidores oficiales del catálogo.
+  api.get(
+    '/wms',
+    h(async (req, res) => {
+      const u = (req as AuthedRequest).user;
+      const minute = Math.floor(Date.now() / 60000);
+      const c = hits.get(u.id);
+      if (c && c.minute === minute && c.n >= 120) throw new HttpError(429, 'Demasiadas consultas; espera un minuto');
+      hits.set(u.id, c && c.minute === minute ? { minute, n: c.n + 1 } : { minute, n: 1 });
+      const url = String((req.query as Record<string, string>).url ?? '');
+      if (!isAllowedAfeccionUrl(url) || !/REQUEST=(GetMap|GetFeatureInfo)/i.test(url)) throw new HttpError(400, 'Dirección no permitida');
+      let r: globalThis.Response;
+      try {
+        r = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'GML-EasySoftechnic' } });
+      } catch {
+        throw new HttpError(502, 'El servicio no responde; inténtalo de nuevo');
+      }
+      res.status(r.ok ? 200 : 502).type(r.headers.get('content-type') ?? 'application/octet-stream').send(Buffer.from(await r.arrayBuffer()));
     }),
   );
 

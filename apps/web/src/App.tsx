@@ -14,6 +14,9 @@ import { CatastroPanel } from './panels/CatastroPanel';
 import { OperationsPanel } from './panels/OperationsPanel';
 import { HelpPanel, type HelpSection } from './panels/HelpPanel';
 import { ExpedientesPanel } from './panels/ExpedientesPanel';
+import { AfeccionesPanel } from './panels/AfeccionesPanel';
+import { AFECCIONES, type AfeccionLayer } from '@gml/core';
+import { loadCustomWms, saveCustomWms } from './lib/afecciones';
 import { AUTOSAVE_ID, parseExpediente, saveLocal, serialize } from './lib/expedientes';
 import { useAccount } from './lib/account';
 import { LicensePanel } from './panels/LicensePanel';
@@ -74,7 +77,18 @@ export function App() {
       if (!list.some((f) => f.name === historic)) setHistoric(list[0]!.name);
     });
   }, [overlays.historica, flights, historic]);
-  const activeOverlays = Object.values(overlays).filter(Boolean).length + (catastro ? 1 : 0);
+  const [afec, setAfec] = useState<string[]>([]);
+  const [customWms, setCustomWms] = useState<AfeccionLayer[]>(loadCustomWms);
+  const [newWms, setNewWms] = useState({ label: '', url: '', layers: '' });
+  const activeAfecciones = useMemo(() => [...AFECCIONES, ...customWms].filter((l) => afec.includes(l.id)), [afec, customWms]);
+  const addCustomWms = () => {
+    const url = newWms.url.trim().replace(/\?.*$/, '');
+    if (!/^https:\/\//.test(url) || !newWms.layers.trim()) return notify('error', 'Indica la dirección https del servicio WMS y el nombre de la capa.');
+    const l: AfeccionLayer = { id: `propia_${Date.now()}`, group: 'Capas añadidas', label: newWms.label.trim() || newWms.layers.trim(), url, layers: newWms.layers.trim(), attribution: new URL(url).hostname };
+    const next = [...customWms, l];
+    setCustomWms(next); saveCustomWms(next); setAfec((a) => [...a, l.id]); setNewWms({ label: '', url: '', layers: '' });
+  };
+  const activeOverlays = Object.values(overlays).filter(Boolean).length + (catastro ? 1 : 0) + afec.length;
   const [fitKey, setFitKey] = useState(0);
   const [clicked, setClicked] = useState<[number, number]>();
   const [help, setHelp] = useState<HelpSection | null>(null);
@@ -162,6 +176,19 @@ export function App() {
               {(Object.keys(OVERLAY_LABELS) as OverlayId[]).map((id) => (
                 <label key={id}><input type="checkbox" checked={overlays[id]} onChange={(e) => setOverlays((o) => ({ ...o, [id]: e.target.checked }))} /> {OVERLAY_LABELS[id]}</label>
               ))}
+              <div className="overlay-sep">Afecciones</div>
+              {[...AFECCIONES, ...customWms].map((l) => (
+                <label key={l.id}><input type="checkbox" checked={afec.includes(l.id)} onChange={(e) => setAfec((a) => (e.target.checked ? [...a, l.id] : a.filter((x) => x !== l.id)))} /> {l.label}
+                  {l.id.startsWith('propia_') && <button className="icon" title="Quitar esta capa" onClick={(e) => { e.preventDefault(); const next = customWms.filter((c) => c.id !== l.id); setCustomWms(next); saveCustomWms(next); setAfec((a) => a.filter((x) => x !== l.id)); }}>×</button>}
+                </label>
+              ))}
+              <details className="add-wms">
+                <summary>Añadir capa WMS (planeamiento…)</summary>
+                <input placeholder="Nombre (p. ej. Planeamiento municipal)" value={newWms.label} onChange={(e) => setNewWms({ ...newWms, label: e.target.value })} />
+                <input placeholder="Dirección del servicio (https://…)" value={newWms.url} onChange={(e) => setNewWms({ ...newWms, url: e.target.value })} />
+                <input placeholder="Nombre de la capa (LAYERS)" value={newWms.layers} onChange={(e) => setNewWms({ ...newWms, layers: e.target.value })} />
+                <button onClick={addCustomWms}>Añadir</button>
+              </details>
               {overlays.historica && (
                 <div className="historic">
                   <select value={historic} onChange={(e) => setHistoric(e.target.value)} aria-label="Vuelo histórico">
@@ -181,7 +208,7 @@ export function App() {
         </button>
       </header>
       <main>
-        <MapView items={state.items} epsg={state.epsg} selected={state.selected} markers={markers} base={base} catastro={catastro} overlays={overlays} historic={historic} historicOpacity={historicOpacity} fitKey={fitKey} onSelect={(uid) => dispatch({ type: 'select', uid })} onMapClick={tab === 'catastro' ? setClicked : undefined}
+        <MapView items={state.items} epsg={state.epsg} selected={state.selected} markers={markers} base={base} catastro={catastro} overlays={overlays} afecciones={activeAfecciones} historic={historic} historicOpacity={historicOpacity} fitKey={fitKey} onSelect={(uid) => dispatch({ type: 'select', uid })} onMapClick={tab === 'catastro' ? setClicked : undefined}
           mode={mode}
           onMode={setMode}
           onUndo={() => dispatch({ type: 'undo' })}
@@ -204,8 +231,13 @@ export function App() {
           {tab === 'ops' && <OperationsPanel state={state} dispatch={dispatch} setMode={setMode} mode={mode} />}
           {tab === 'gml' && <GmlPanel state={state} dispatch={dispatch} />}
           {tab === 'export' && <ExportPanel state={state} />}
-          {tab === 'reports' && <ReportsPanel state={state} dispatch={dispatch} />}
-          {tab === 'catastro' && <CatastroPanel state={state} dispatch={dispatch} clicked={clicked} onFit={() => setFitKey((k) => k + 1)} />}
+          {tab === 'reports' && <ReportsPanel state={state} dispatch={dispatch} afecciones={activeAfecciones} />}
+          {tab === 'catastro' && (
+            <>
+              <CatastroPanel state={state} dispatch={dispatch} clicked={clicked} onFit={() => setFitKey((k) => k + 1)} />
+              <div className="panel"><AfeccionesPanel state={state} custom={customWms} active={afec} setActive={setAfec} /></div>
+            </>
+          )}
           {tab === 'account' && (desktop ? <LicensePanel lic={lic} notify={notify} /> : <AccountPanel account={account} notify={notify} />)}
         </aside>
       </main>

@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('gmlDesktop', {
   openShop: () => ipcRenderer.invoke('shop:open'),
   fetchCatastro: (url) => ipcRenderer.invoke('catastro:fetch', url),
   fetchCatastroImage: (url) => ipcRenderer.invoke('catastro:image', url),
+  fetchWms: (url, asImage) => ipcRenderer.invoke('wms:fetch', url, asImage),
   onLicenseChanged: (cb) => ipcRenderer.on('license:changed', (_e, lic) => cb(lic)),
   onShowLicense: (cb) => ipcRenderer.on('license:show', () => cb()),
   onShowHelp: (cb) => ipcRenderer.on('help:show', () => cb()),

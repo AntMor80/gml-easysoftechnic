@@ -100,6 +100,18 @@ ipcMain.handle('catastro:image', async (_e, url) => {
   if (!res.ok || !type.startsWith('image/')) throw new Error('El Catastro no ha devuelto la imagen');
   return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
 });
+// Afecciones sectoriales: GetMap (devuelve data URL) o GetFeatureInfo (texto), solo a servidores oficiales.
+const AFECCION_HOSTS = ['gis.miteco.gob.es', 'iepnb.gob.es', 'servicios.idee.es', 'www.ign.es'];
+ipcMain.handle('wms:fetch', async (_e, url, asImage) => {
+  const u = new URL(String(url));
+  if (u.protocol !== 'https:' || !AFECCION_HOSTS.includes(u.hostname)) throw new Error('Dirección no permitida');
+  const res = await fetch(u, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'GML-EasySoftechnic' } });
+  if (!res.ok) throw new Error(`El servicio no responde (error ${res.status})`);
+  if (!asImage) return res.text();
+  const type = res.headers.get('content-type') ?? '';
+  if (!type.startsWith('image/')) throw new Error('El servicio no ha devuelto la imagen');
+  return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+});
 ipcMain.handle('shop:open', () => shell.openExternal(`${SERVER}/#cuenta`));
 
 function buildMenu(lic) {

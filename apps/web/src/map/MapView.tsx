@@ -26,6 +26,7 @@ import proj4 from 'proj4';
 import { CRS_DEFS, closeRing } from '@gml/core';
 import type { Item, Role } from '../lib/state';
 import { historicLayer, makeOverlay, type OverlayId } from './overlays';
+import type { AfeccionLayer } from '@gml/core';
 
 for (const [code, def] of Object.entries(CRS_DEFS)) proj4.defs(`EPSG:${code}`, def.proj4);
 register(proj4);
@@ -102,6 +103,8 @@ interface Props {
   base: BaseLayer;
   catastro: boolean;
   overlays: Record<OverlayId, boolean>;
+  /** Capas de afecciones sectoriales activas (WMS). */
+  afecciones?: AfeccionLayer[];
   historic: string;
   historicOpacity: number;
   onSelect: (uid?: string) => void;
@@ -126,7 +129,7 @@ export type MapMode = 'select' | 'edit' | 'draw' | 'measure' | 'line';
 const openRing = (r: [number, number][]) =>
   r.length > 1 && r[0]![0] === r[r.length - 1]![0] && r[0]![1] === r[r.length - 1]![1] ? r.slice(0, -1) : r;
 
-export function MapView({ items, epsg, selected, markers, base, catastro, overlays, historic, historicOpacity, onSelect, onMapClick, fitKey, mode = 'select', onGeometry, onDrawn, onLine, onMode, onUndo, canUndo }: Props) {
+export function MapView({ items, epsg, selected, markers, base, catastro, overlays, afecciones = [], historic, historicOpacity, onSelect, onMapClick, fitKey, mode = 'select', onGeometry, onDrawn, onLine, onMode, onUndo, canUndo }: Props) {
   const editSrc = useRef(new VectorSource());
   const drawSrc = useRef(new VectorSource());
   const [measure, setMeasure] = useState('');
@@ -226,6 +229,25 @@ export function MapView({ items, epsg, selected, markers, base, catastro, overla
       l?.setVisible(overlays[id]);
     }
   }, [overlays]);
+
+  // Afecciones: una imagen WMS por servicio, semitransparente, encima del fondo.
+  const afecLayers = useRef(new Map<string, ImageLayer<ImageWMS>>());
+  useEffect(() => {
+    const m = map.current!;
+    const want = new Map(afecciones.map((a) => [`${a.url}|${a.layers}`, a]));
+    for (const [k, l] of afecLayers.current) if (!want.has(k)) { m.removeLayer(l); afecLayers.current.delete(k); }
+    let z = 0.9;
+    for (const [k, a] of want) {
+      if (afecLayers.current.has(k)) continue;
+      const l = new ImageLayer({
+        zIndex: (z += 0.01),
+        opacity: 0.75,
+        source: new ImageWMS({ url: a.url, params: { SERVICE: 'WMS', VERSION: '1.1.1', LAYERS: a.layers, STYLES: '', FORMAT: 'image/png', TRANSPARENT: 'TRUE' }, ratio: 1, attributions: a.attribution }),
+      });
+      afecLayers.current.set(k, l);
+      m.addLayer(l);
+    }
+  }, [afecciones]);
 
   const histLayer = useRef<ImageLayer<ImageWMS>>();
   useEffect(() => {
