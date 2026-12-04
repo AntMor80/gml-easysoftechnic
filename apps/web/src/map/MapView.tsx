@@ -7,7 +7,6 @@ import LayerGroup from 'ol/layer/Group';
 import type Layer from 'ol/layer/Layer';
 import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';
-import OSM from 'ol/source/OSM';
 import ImageLayer from 'ol/layer/Image';
 import ImageWMS from 'ol/source/ImageWMS';
 import XYZ from 'ol/source/XYZ';
@@ -31,14 +30,14 @@ import type { AfeccionLayer } from '@gml/core';
 for (const [code, def] of Object.entries(CRS_DEFS)) proj4.defs(`EPSG:${code}`, def.proj4);
 register(proj4);
 
-export type BaseLayer = 'pnoa' | 'pnoaNombres' | 'ignBase' | 'catastro' | 'osm' | 'blanco';
+export type BaseLayer = 'pnoa' | 'pnoaNombres' | 'ignBase' | 'catastro' | 'historica' | 'blanco';
 
 export const BASE_LABELS: Record<BaseLayer, string> = {
   pnoa: 'Ortofoto PNOA',
   pnoaNombres: 'Ortofoto PNOA con calles y nombres',
   ignBase: 'Callejero IGN (mapa base)',
   catastro: 'Catastro (como fondo)',
-  osm: 'OpenStreetMap',
+  historica: 'Ortofoto histórica (vuelo americano, PNOA antiguos…)',
   blanco: 'Sin fondo',
 };
 
@@ -81,7 +80,8 @@ const BASES: Record<BaseLayer, () => Layer[]> = {
       }),
     }),
   ],
-  osm: () => [new TileLayer({ preload: 2, source: new OSM() })],
+  // La ortofoto histórica se dibuja encima (capa «historica»); debajo queda la actual por si falta algún tramo.
+  historica: () => [ignWmts('pnoa-ma', 'OI.OrthoimageCoverage', 'image/jpeg', 20, `PNOA ${IGN}`)],
   blanco: () => [],
 };
 

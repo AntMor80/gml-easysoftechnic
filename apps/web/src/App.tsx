@@ -72,13 +72,16 @@ export function App() {
   const [flights, setFlights] = useState(HISTORIC_FALLBACK);
   const [historic, setHistoric] = useState(HISTORIC_FALLBACK[0]!.name);
   const [historicOpacity, setHistoricOpacity] = useState(1);
+  // Fondo «Ortofoto histórica»: activa la capa histórica opaca encima de la actual.
+  const showHistoric = overlays.historica || base === 'historica';
+  const mapOverlays = useMemo(() => ({ ...overlays, historica: showHistoric }), [overlays, showHistoric]);
   useEffect(() => {
-    if (!overlays.historica || flights !== HISTORIC_FALLBACK) return;
+    if (!showHistoric || flights !== HISTORIC_FALLBACK) return;
     void loadHistoricFlights().then((list) => {
       setFlights(list);
       if (!list.some((f) => f.name === historic)) setHistoric(list[0]!.name);
     });
-  }, [overlays.historica, flights, historic]);
+  }, [showHistoric, flights, historic]);
   const [afec, setAfec] = useState<string[]>([]);
   const [customWms, setCustomWms] = useState<AfeccionLayer[]>(loadCustomWms);
   const [newWms, setNewWms] = useState({ label: '', url: '', layers: '' });
@@ -173,6 +176,11 @@ export function App() {
               <option key={k} value={k}>{BASE_LABELS[k]}</option>
             ))}
           </select>
+          {base === 'historica' && (
+            <select value={historic} onChange={(e) => setHistoric(e.target.value)} aria-label="Vuelo histórico" title="Vuelo histórico">
+              {flights.map((f) => <option key={f.name} value={f.name}>{f.title}</option>)}
+            </select>
+          )}
           <details className="overlay-menu">
             <summary>Capas{activeOverlays ? ` (${activeOverlays})` : ''}</summary>
             <div className="overlay-list">
@@ -212,7 +220,7 @@ export function App() {
         </button>
       </header>
       <main>
-        <MapView items={state.items} epsg={state.epsg} selected={state.selected} markers={markers} base={base} catastro={catastro} overlays={overlays} afecciones={activeAfecciones} historic={historic} historicOpacity={historicOpacity} fitKey={fitKey} onSelect={(uid) => dispatch({ type: 'select', uid })} onMapClick={tab === 'catastro' ? setClicked : undefined}
+        <MapView items={state.items} epsg={state.epsg} selected={state.selected} markers={markers} base={base} catastro={catastro} overlays={mapOverlays} afecciones={activeAfecciones} historic={historic} historicOpacity={base === 'historica' && !overlays.historica ? 1 : historicOpacity} fitKey={fitKey} onSelect={(uid) => dispatch({ type: 'select', uid })} onMapClick={tab === 'catastro' ? setClicked : undefined}
           mode={mode}
           onMode={setMode}
           onUndo={() => dispatch({ type: 'undo' })}
