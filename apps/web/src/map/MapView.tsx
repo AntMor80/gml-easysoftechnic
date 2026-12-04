@@ -30,14 +30,14 @@ import type { AfeccionLayer } from '@gml/core';
 for (const [code, def] of Object.entries(CRS_DEFS)) proj4.defs(`EPSG:${code}`, def.proj4);
 register(proj4);
 
-export type BaseLayer = 'pnoa' | 'pnoaNombres' | 'ignBase' | 'catastro' | 'historica' | 'blanco';
+export type BaseLayer = 'pnoa' | 'pnoaNombres' | 'ignBase' | 'catastro' | 'fisico' | 'blanco';
 
 export const BASE_LABELS: Record<BaseLayer, string> = {
   pnoa: 'Ortofoto PNOA',
   pnoaNombres: 'Ortofoto PNOA con calles y nombres',
   ignBase: 'Callejero IGN (mapa base)',
   catastro: 'Catastro (como fondo)',
-  historica: 'Ortofoto histórica (vuelo americano, PNOA antiguos…)',
+  fisico: 'Mapa físico (relieve)',
   blanco: 'Sin fondo',
 };
 
@@ -80,8 +80,19 @@ const BASES: Record<BaseLayer, () => Layer[]> = {
       }),
     }),
   ],
-  // La ortofoto histórica se dibuja encima (capa «historica»); debajo queda la actual por si falta algún tramo.
-  historica: () => [ignWmts('pnoa-ma', 'OI.OrthoimageCoverage', 'image/jpeg', 20, `PNOA ${IGN}`)],
+  // Mapa físico: relieve sombreado del IGN con viales, ríos y nombres encima.
+  fisico: () => [
+    new TileLayer({
+      preload: 2,
+      source: new XYZ({
+        url: 'https://servicios.idee.es/wmts/mdt?request=GetTile&service=WMTS&VERSION=1.0.0&Layer=Relieve&Style=default&Format=image/jpeg&TileMatrixSet=GoogleMapsCompatible&TileMatrix={z}&TileRow={y}&TileCol={x}',
+        maxZoom: 16,
+        attributions: `Relieve ${IGN}`,
+        crossOrigin: 'anonymous',
+      }),
+    }),
+    ignWmts('ign-base', 'IGNBaseOrto', 'image/png', 18, `Mapa base ${IGN}`),
+  ],
   blanco: () => [],
 };
 
