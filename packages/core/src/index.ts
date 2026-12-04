@@ -9,6 +9,8 @@ export { parseGml } from './gml/parse.js';
 export type { GmlFeature, ParsedGml, FeatureKind } from './gml/parse.js';
 export { convertParcelGmlToV4 } from './gml/convert.js';
 export { parseCoordinateText, ringsToText } from './io/coordinates.js';
+export { parseSurvey, surveyCodes, surveyToPolygons, guessRole } from './io/survey.js';
+export type { SurveyPoint, SurveyOrder, SurveyRole } from './io/survey.js';
 export { readDxf, dxfToGeometry, writeDxf } from './io/dxf.js';
 export type { DxfEntity, DxfReadResult } from './io/dxf.js';
 export { vertexTable, vertexTableCsv, areaSummary } from './io/csv.js';

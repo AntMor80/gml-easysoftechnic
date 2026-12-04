@@ -8,11 +8,12 @@ const ROLES: { v: Role; label: string }[] = [
   { v: 'referencia', label: 'Referencia (colindante o Catastro)' },
 ];
 
-export function FilesPanel({ state, dispatch, onOpen }: { state: State; dispatch: (a: Action) => void; onOpen: () => void }) {
+export function FilesPanel({ state, dispatch, onOpen, onSurvey }: { state: State; dispatch: (a: Action) => void; onOpen: () => void; onSurvey?: () => void }) {
   return (
     <div className="panel">
       <p className="hint">Arrastra archivos al mapa o pulsa Abrir. Admite GML (v3 y v4), DXF, TXT o CSV de coordenadas, salida del comando LIST de AutoCAD y GeoJSON.</p>
       <button className="primary" onClick={onOpen}>Abrir archivos…</button>
+      {onSurvey && <button onClick={onSurvey}>Importar levantamiento (estación total / GNSS)…</button>}
       {state.items.length === 0 && <p className="empty">Todavía no hay recintos cargados.</p>}
       <ul className="items">
         {state.items.map((it: Item) => (
