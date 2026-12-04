@@ -1,3 +1,4 @@
+import { loadSavedGrid } from './lib/grids';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { MapView, BASE_LABELS, type BaseLayer, type MapMode } from './map/MapView';
 import { HISTORIC_FALLBACK, OVERLAY_LABELS, loadHistoricFlights, type OverlayId } from './map/overlays';
@@ -38,6 +39,9 @@ const BASE_TABS = [
 type Tab = (typeof BASE_TABS)[number]['id'];
 // En el escritorio la pestaña de cuenta y créditos se sustituye por la de licencia.
 const TABS = BASE_TABS.map((t) => (t.id === 'account' && desktop ? { ...t, label: 'Licencia' } : t));
+
+// Rejilla ED50 guardada en el equipo (si se cargó alguna vez).
+void loadSavedGrid();
 
 export function App() {
   const [state, dispatch] = useReducer(reducer, initialState);

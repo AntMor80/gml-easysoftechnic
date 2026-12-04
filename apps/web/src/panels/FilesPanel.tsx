@@ -1,5 +1,6 @@
 import { totalArea } from '@gml/core';
 import type { Action, Item, Role, State } from '../lib/state';
+import { TransformTool } from './TransformTool';
 
 const ROLES: { v: Role; label: string }[] = [
   { v: 'parcela', label: 'Parcela' },
@@ -33,6 +34,7 @@ export function FilesPanel({ state, dispatch, onOpen, onSurvey }: { state: State
           </li>
         ))}
       </ul>
+      {state.items.length > 0 && <TransformTool state={state} dispatch={dispatch} />}
     </div>
   );
 }

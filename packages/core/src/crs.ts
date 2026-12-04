@@ -6,8 +6,8 @@ import type { Point, Polygon } from './types.js';
  * ETRS89 UTM (25828-25831) es el oficial en la península y Baleares;
  * en Canarias el Catastro usa WGS84 UTM 27N/28N (32627/32628).
  * ED50 (230xx) se incluye para transformar planos antiguos; la conversión
- * con 7 parámetros es aproximada (decímetros). Para precisión centimétrica
- * se cargará la rejilla NTv2 oficial del IGN (PENR2009) en la fase 3.
+ * con 7 parámetros es aproximada (del orden de 1 m). Para precisión centimétrica
+ * se carga la rejilla NTv2 oficial del IGN (PENR2009.gsb) con registerEd50Grid.
  */
 const ED50_TOWGS84 = '-131.032,-100.251,-163.354,1.2438,0.0195,1.1436,9.39';
 
@@ -27,6 +27,29 @@ export const CRS_DEFS: Record<number, { name: string; proj4: string }> = {
 };
 
 for (const [code, def] of Object.entries(CRS_DEFS)) proj4.defs(`EPSG:${code}`, def.proj4);
+
+let ed50Grid: string | undefined;
+
+/**
+ * Registra una rejilla NTv2 (p. ej. PENR2009.gsb del IGN, ED50 → ETRS89) y la usa para los
+ * sistemas ED50. Fuera de la zona de la rejilla se sigue usando la transformación de 7 parámetros.
+ */
+export function registerEd50Grid(buffer: ArrayBuffer, name = 'PENR2009'): void {
+  proj4.nadgrid(name, buffer);
+  ed50Grid = name;
+  for (const zone of [29, 30, 31]) {
+    const def = `+proj=utm +zone=${zone} +ellps=intl +nadgrids=@${name},null +units=m +no_defs`;
+    proj4.defs(`EPSG:230${zone}`, def);
+  }
+}
+
+/** Nombre de la rejilla ED50 cargada, si la hay. */
+export const ed50GridName = () => ed50Grid;
+
+/** Sistemas de origen que se pueden transformar al de trabajo. */
+export const SOURCE_CRS = [
+  23029, 23030, 23031, 25829, 25830, 25831, 25828, 32627, 32628, 4258, 4326,
+].map((epsg) => ({ epsg, name: CRS_DEFS[epsg]!.name }));
 
 /** Husos UTM que acepta el Catastro, para los selectores de la interfaz. */
 export const CATASTRO_UTM_ZONES = [
