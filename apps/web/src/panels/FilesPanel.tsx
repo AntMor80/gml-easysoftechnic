@@ -12,7 +12,7 @@ const ROLES: { v: Role; label: string }[] = [
 export function FilesPanel({ state, dispatch, onOpen, onSurvey }: { state: State; dispatch: (a: Action) => void; onOpen: () => void; onSurvey?: () => void }) {
   return (
     <div className="panel">
-      <p className="hint">Arrastra archivos al mapa o pulsa Abrir. Admite GML (v3 y v4), DXF, TXT o CSV de coordenadas, salida del comando LIST de AutoCAD y GeoJSON.</p>
+      <p className="hint">Arrastra archivos al mapa o pulsa Abrir. Admite GML (v3 y v4), DXF, TXT o CSV de coordenadas, salida del comando LIST de AutoCAD, GeoJSON, KML o KMZ de Google Earth y Shapefile (un ZIP, o el .shp con su .dbf y .prj seleccionados a la vez).</p>
       <button className="primary" onClick={onOpen}>Abrir archivos…</button>
       {onSurvey && <button onClick={onSurvey}>Importar levantamiento (estación total / GNSS)…</button>}
       {state.items.length === 0 && <p className="empty">Todavía no hay recintos cargados.</p>}

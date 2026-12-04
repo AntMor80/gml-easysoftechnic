@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { MapView, BASE_LABELS, type BaseLayer, type MapMode } from './map/MapView';
 import { HISTORIC_FALLBACK, OVERLAY_LABELS, loadHistoricFlights, type OverlayId } from './map/overlays';
 import { initialState, reducer, uid } from './lib/state';
-import { loadFile } from './lib/loadFile';
+import { loadFile, SHP_SIDECAR } from './lib/loadFile';
 import { FilesPanel } from './panels/FilesPanel';
 import { VerticesPanel } from './panels/VerticesPanel';
 import { ValidationPanel } from './panels/ValidationPanel';
@@ -130,7 +130,10 @@ export function App() {
 
   const open = useCallback(
     async (files: FileList | File[]) => {
-      for (const file of Array.from(files)) {
+      const list = Array.from(files);
+      const shpBases = new Set(list.filter((f) => /\.shp$/i.test(f.name)).map((f) => f.name.slice(0, -4).toLowerCase()));
+      for (const file of list) {
+        if (SHP_SIDECAR.test(file.name) && shpBases.has(file.name.replace(SHP_SIDECAR, '').toLowerCase())) continue;
         try {
           if (/\.gmlexp$/i.test(file.name)) {
             const e = parseExpediente(await file.text());
@@ -138,7 +141,7 @@ export function App() {
             dispatch({ type: 'message', kind: 'info', text: `Expediente «${e.meta.nombre}» abierto.` });
             continue;
           }
-          const r = await loadFile(file, state.epsg);
+          const r = await loadFile(file, state.epsg, list);
           if (r.epsg && r.epsg !== state.epsg) {
             dispatch({ type: 'epsg', epsg: r.epsg });
             dispatch({ type: 'message', kind: 'info', text: `Sistema de referencia cambiado a EPSG:${r.epsg} según ${file.name}.` });
@@ -259,7 +262,7 @@ export function App() {
           {state.messages.map((m, i) => <div key={i} className={m.kind}>{m.text}</div>)}
         </div>
       )}
-      <input ref={input} type="file" multiple hidden accept=".gml,.xml,.dxf,.txt,.csv,.geojson,.json,.gmlexp" onChange={(e) => { if (e.target.files) void open(e.target.files); e.target.value = ''; }} />
+      <input ref={input} type="file" multiple hidden accept=".gml,.xml,.dxf,.txt,.csv,.geojson,.json,.kml,.kmz,.zip,.shp,.dbf,.prj,.shx,.cpg,.gmlexp" onChange={(e) => { if (e.target.files) void open(e.target.files); e.target.value = ''; }} />
     </div>
   );
 }

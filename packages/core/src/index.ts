@@ -25,3 +25,5 @@ export * from './operations.js';
 export * from './transform.js';
 export * from './afecciones.js';
 export * from './boundaries.js';
+export { parseKml, parseKmz, prjToEpsg, readDbf, readShapefile, readShapefileZip } from './io/vectorImport.js';
+export type { VectorImport } from './io/vectorImport.js';
