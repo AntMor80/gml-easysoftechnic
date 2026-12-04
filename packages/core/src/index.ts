@@ -24,3 +24,4 @@ export * from './catastro.js';
 export * from './operations.js';
 export * from './transform.js';
 export * from './afecciones.js';
+export * from './boundaries.js';

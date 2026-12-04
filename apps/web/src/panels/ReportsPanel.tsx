@@ -4,7 +4,7 @@ import {
   coordinateReportDefinition, coordinateReportDocx, docxToBuffer, graphicRepresentationDefinition, isValidCadastralReference,
   surfaceCertificateDefinition, validationReportDefinition, writeBuildingGml, writeParcelGml, coordinatesWorkbook, vertexTable,
   vertexTableCsv, toKml, type ReportData, affectionReportDefinition, neighbourEffects, sheetLayout, planSheetDefinition, backgroundPixels,
-  STANDARD_SCALES, type PlanLayer, type Paper, type Orientation, type AfeccionLayer, wmsMapUrl,
+  STANDARD_SCALES, describeBoundaries, linderosText, type PlanLayer, type Paper, type Orientation, type AfeccionLayer, wmsMapUrl,
 } from '@gml/core';
 import { catastroImage, pnoaImage, wmsFetch } from '../lib/mapImages';
 import { buildingSettings, makeBuildings } from '../lib/buildings';
@@ -113,12 +113,21 @@ export function ReportsPanel({ state, dispatch, afecciones = [] }: { state: Stat
     } catch { return undefined; }
   }, [state.items]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Linderos: de la primera parcela propia (o la catastral) frente a los colindantes cargados.
+  const linderos = useMemo(() => {
+    const finca = (own.filter((i) => i.role === 'parcela')[0] ?? main[0]);
+    if (!finca?.polygons[0]) return undefined;
+    const neigh = allRefs.filter((r) => r.uid !== finca.uid && r.source !== 'Catastro · parcela actual').map((r) => ({ id: r.id, polygons: r.polygons }));
+    try { return { finca, list: describeBoundaries(finca.polygons[0], neigh) }; } catch { return undefined; }
+  }, [state.items]); // eslint-disable-line react-hooks/exhaustive-deps
+  const linderosRows = linderos?.list.map((l) => ({ lindero: l.rumbo, referencia: l.colindante ?? 'Vía pública u otra parcela no identificada', longitud: `${l.longitud.toFixed(2).replace('.', ',')} m (vért. ${l.desde}-${l.hasta})` }));
+
   const reports = [
     { label: 'Informe de coordenadas (PDF)', go: async () => download(`${base}_informe_coordenadas.pdf`, await pdfBlob(coordinateReportDefinition(data()))) },
     { label: 'Informe de coordenadas (Word)', go: async () => download(`${base}_informe_coordenadas.docx`, await docxToBuffer(coordinateReportDocx(data())), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') },
     { label: 'Informe de validación (PDF)', go: async () => download(`${base}_validacion.pdf`, await pdfBlob(validationReportDefinition({ ...data(), archivos: [...new Set(state.items.map((i) => i.source))] }))) },
     { label: 'Certificado de superficies (PDF)', go: async () => download(`${base}_certificado_superficies.pdf`, await pdfBlob(surfaceCertificateDefinition({ ...data(), ...extra }))) },
-    { label: 'Representación gráfica para notaría y registro (PDF)', go: async () => download(`${base}_representacion_grafica.pdf`, await pdfBlob(graphicRepresentationDefinition({ ...data(), fincaRegistral: f.fincaRegistral || undefined, registro: f.registro || undefined }))) },
+    { label: 'Representación gráfica para notaría y registro (PDF)', go: async () => download(`${base}_representacion_grafica.pdf`, await pdfBlob(graphicRepresentationDefinition({ ...data(), fincaRegistral: f.fincaRegistral || undefined, registro: f.registro || undefined, colindantes: linderosRows }))) },
   ];
 
   const affectionPdf = async () => {
@@ -252,6 +261,17 @@ export function ReportsPanel({ state, dispatch, afecciones = [] }: { state: Stat
       <input placeholder="N.º de plano" value={sheet.numero} onChange={(e) => setSheet({ ...sheet, numero: e.target.value })} />
       <button disabled={!layout || !!busy} onClick={() => run('plano', async () => { if (await charge('informe')) await planPdf(); })}>{busy === 'plano' ? 'Descargando fondo y generando…' : `Plano ${sheet.paper} a 1:${layout?.scale ?? '…'} (PDF)`}</button>
       {note && <p className="hint">{note}</p>}
+      <h3>Descripción de linderos</h3>
+      {linderos ? (
+        <>
+          <p className="hint">Linderos de <strong>{linderos.finca.id}</strong> según los colindantes cargados (pestaña Catastro). Los lados sin colindante se dan como vía pública o parcela no identificada: revísalo y edítalo antes de usarlo.</p>
+          <textarea rows={Math.min(8, linderos.list.length + 1)} readOnly value={linderosText(linderos.list)} />
+          <div className="row-buttons">
+            <button onClick={() => { void navigator.clipboard?.writeText(linderosText(linderos.list)); setNote('Linderos copiados al portapapeles.'); }}>Copiar</button>
+            <button onClick={() => download(`${base}_linderos.txt`, linderosText(linderos.list), 'text/plain')}>Descargar (TXT)</button>
+          </div>
+        </>
+      ) : <p className="hint">Carga una parcela para describir sus linderos.</p>}
       <AgeReport state={state} data={data} base={base} busy={busy} run={run} />
       <h3>Afección a colindantes</h3>
       {!affection && <p className="hint">Compara tu medición con la parcela catastral y calcula qué superficie gana o pierde cada colindante. Necesita tu parcela medida (papel «parcela») y, de la pestaña Catastro, la parcela actual y sus colindantes.</p>}

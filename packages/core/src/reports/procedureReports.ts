@@ -168,7 +168,7 @@ export function graphicRepresentationDefinition(
     fincaRegistral?: string;
     registro?: string;
     titulares?: string[];
-    colindantes?: { lindero: string; referencia: string; titular?: string }[];
+    colindantes?: { lindero: string; referencia: string; titular?: string; longitud?: string }[];
     declaracion?: string;
     resultantes?: { id: string; polygons: Polygon[] }[];
   },
@@ -202,7 +202,7 @@ export function graphicRepresentationDefinition(
             table: {
               headerRows: 1,
               widths: [70, 140, '*'],
-              body: [['Lindero', 'Referencia catastral', 'Titular'].map((t) => ({ text: t, style: 'th' })), ...data.colindantes.map((c) => [c.lindero, c.referencia, c.titular ?? ''])],
+              body: [['Lindero', 'Colindante', data.colindantes.some((c) => c.titular) ? 'Titular' : 'Longitud'].map((t) => ({ text: t, style: 'th' })), ...data.colindantes.map((c) => [c.lindero, c.referencia, c.titular ?? c.longitud ?? ''])],
             },
             layout: 'lightHorizontalLines',
           } as Content,

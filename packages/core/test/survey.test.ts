@@ -44,3 +44,13 @@ describe('edificio por plantas', () => {
     expect(p.features[1]!.attributes.numberOfFloorsBelowGround).toBe('1');
   });
 });
+
+import { describeBoundaries, linderosText } from '../src/index.js';
+describe('linderos', () => {
+  it('agrupa lados por colindante y rumbo', () => {
+    const sq = (x0: number, y0: number, x1: number, y1: number) => ({ exterior: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] as [number, number][], interiors: [] });
+    const l = describeBoundaries(sq(0, 0, 10, 20), [{ id: 'NORTE', polygons: [sq(0, 20, 10, 30)] }, { id: 'ESTE', polygons: [sq(10, 0, 20, 20)] }]);
+    expect(l.map((x) => [x.rumbo, x.colindante, x.longitud])).toEqual([['Sur', undefined, 10], ['Este', 'ESTE', 20], ['Norte', 'NORTE', 10], ['Oeste', undefined, 20]]);
+    expect(linderosText(l)).toContain('Norte: en línea recta de 10,00 m, entre los vértices 3 y 4, con la parcela NORTE.');
+  });
+});
