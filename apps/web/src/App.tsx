@@ -181,7 +181,7 @@ export function App() {
           {tab === 'files' && <FilesPanel state={state} dispatch={dispatch} onOpen={() => input.current?.click()} />}
           {tab === 'vertices' && <VerticesPanel item={selected} dispatch={dispatch} />}
           {tab === 'validate' && <ValidationPanel state={state} dispatch={dispatch} />}
-          {tab === 'ops' && <OperationsPanel state={state} dispatch={dispatch} setMode={setMode} />}
+          {tab === 'ops' && <OperationsPanel state={state} dispatch={dispatch} setMode={setMode} mode={mode} />}
           {tab === 'gml' && <GmlPanel state={state} dispatch={dispatch} />}
           {tab === 'export' && <ExportPanel state={state} />}
           {tab === 'reports' && <ReportsPanel state={state} />}

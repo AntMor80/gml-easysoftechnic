@@ -20,3 +20,4 @@ export * from './snap.js';
 export * from './commerce.js';
 export * from './catastro.js';
 export * from './operations.js';
+export * from './transform.js';

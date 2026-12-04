@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { aggregate, closeRing, splitByArea, splitByLine, splitEqual, totalArea, type Polygon } from '@gml/core';
 import { uid, type Action, type Item, type State } from '../lib/state';
 import type { MapMode } from '../map/MapView';
+import { lineTarget } from '../lib/lineTarget';
+import { ShiftPanel } from './ShiftPanel';
 
 type Method = 'linea' | 'superficie' | 'iguales';
 
@@ -9,11 +11,12 @@ interface Props {
   state: State;
   dispatch: React.Dispatch<Action>;
   setMode: (m: MapMode) => void;
+  mode?: MapMode;
 }
 
 const m2 = (n: number) => `${n.toFixed(2).replace('.', ',')} m²`;
 
-export function OperationsPanel({ state, dispatch, setMode }: Props) {
+export function OperationsPanel({ state, dispatch, setMode, mode }: Props) {
   const parcels = state.items.filter((i) => i.role === 'parcela' || i.role === 'referencia');
   const [src, setSrc] = useState<string>(state.selected && parcels.some((p) => p.uid === state.selected) ? state.selected : parcels[0]?.uid ?? '');
   const item = state.items.find((i) => i.uid === src);
@@ -48,6 +51,7 @@ export function OperationsPanel({ state, dispatch, setMode }: Props) {
   // Línea dibujada en el mapa (modo «línea»).
   useEffect(() => {
     const on = (e: Event) => {
+      if (lineTarget.current !== 'split') return;
       const line = (e as CustomEvent<[number, number][]>).detail;
       setMode('select');
       if (!item) return;
@@ -129,7 +133,7 @@ export function OperationsPanel({ state, dispatch, setMode }: Props) {
       )}
       <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Conservar la parcela original como referencia (finca matriz)</label>
       {method === 'linea' ? (
-        <button className="primary" disabled={!item} onClick={() => setMode('line')}>Dibujar la línea en el mapa</button>
+        <button className="primary" disabled={!item} onClick={() => { lineTarget.current = 'split'; setMode('line'); }}>Dibujar la línea en el mapa</button>
       ) : (
         <button className="primary" disabled={!item || (method === 'superficie' && !area)} onClick={run}>{method === 'superficie' ? 'Segregar' : 'Dividir'}</button>
       )}
@@ -156,6 +160,7 @@ export function OperationsPanel({ state, dispatch, setMode }: Props) {
       <label>Identificador de la parcela resultante<input value={joinId} onChange={(e) => setJoinId(e.target.value)} /></label>
       <button className="primary" disabled={joinSel.length < 2} onClick={join}>Agregar {joinSel.length > 1 ? `${joinSel.length} parcelas` : ''}</button>
       <p className="hint">Después, crea el GML (pestaña Crear GML): todas las parcelas resultantes salen en un GML multiparcela.</p>
+      <ShiftPanel state={state} dispatch={dispatch} mode={mode} setMode={setMode} />
     </div>
   );
 }
