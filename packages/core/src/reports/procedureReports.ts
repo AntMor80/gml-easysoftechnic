@@ -367,3 +367,31 @@ export function affectionReportDefinition(data: ReportData & { afeccion: Affecti
     ...(data.observaciones ? [{ text: 'Observaciones', style: 'h2' } as Content, { text: data.observaciones }] : []),
   ]);
 }
+
+/**
+ * Informe de antigüedad de la edificación: la misma zona en vuelos históricos y en la
+ * ortofoto actual, con la edificación dibujada encima, para acreditar su existencia en
+ * una fecha (prescripción, fuera de ordenación, asimilado…).
+ */
+export function ageReportDefinition(data: ReportData & { imagenes: { titulo: string; img: string }[]; conclusion?: string; mapWidth: number; mapHeight: number }): TDocumentDefinitions {
+  const conclusion =
+    data.conclusion ??
+    'A la vista de las ortofotografías aéreas oficiales que se acompañan, el técnico que suscribe hace constar la presencia de la edificación señalada en las fechas indicadas.';
+  const w = 490, h = (w * data.mapHeight) / data.mapWidth;
+  return frame(data, 'Informe de antigüedad de la edificación', [
+    { text: 'Datos', style: 'h2' },
+    dataTable(baseRows(data)),
+    { text: 'Fuentes', style: 'h2' },
+    { text: 'Ortofotografías del Plan Nacional de Ortofotografía Aérea (PNOA) y vuelos históricos del Instituto Geográfico Nacional (servicio WMS oficial). La línea roja señala la edificación que se estudia.', style: 'note' },
+    ...data.imagenes.map((im) => ({
+      unbreakable: true,
+      stack: [
+        { text: im.titulo, style: 'h2' },
+        { image: im.img, width: w, height: h },
+      ],
+    }) as Content),
+    { text: 'Conclusión', style: 'h2' },
+    { text: conclusion },
+    ...(data.observaciones ? [{ text: 'Observaciones', style: 'h2' } as Content, { text: data.observaciones }] : []),
+  ]);
+}

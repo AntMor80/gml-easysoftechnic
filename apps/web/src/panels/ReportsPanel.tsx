@@ -8,6 +8,7 @@ import {
 } from '@gml/core';
 import { catastroImage, pnoaImage, wmsFetch } from '../lib/mapImages';
 import { buildingSettings, makeBuildings } from '../lib/buildings';
+import { AgeReport } from './AgeReport';
 import type { Action, State } from '../lib/state';
 import { download, safeName } from '../lib/download';
 import { pdfBlob } from '../lib/pdf';
@@ -251,6 +252,7 @@ export function ReportsPanel({ state, dispatch, afecciones = [] }: { state: Stat
       <input placeholder="N.º de plano" value={sheet.numero} onChange={(e) => setSheet({ ...sheet, numero: e.target.value })} />
       <button disabled={!layout || !!busy} onClick={() => run('plano', async () => { if (await charge('informe')) await planPdf(); })}>{busy === 'plano' ? 'Descargando fondo y generando…' : `Plano ${sheet.paper} a 1:${layout?.scale ?? '…'} (PDF)`}</button>
       {note && <p className="hint">{note}</p>}
+      <AgeReport state={state} data={data} base={base} busy={busy} run={run} />
       <h3>Afección a colindantes</h3>
       {!affection && <p className="hint">Compara tu medición con la parcela catastral y calcula qué superficie gana o pierde cada colindante. Necesita tu parcela medida (papel «parcela») y, de la pestaña Catastro, la parcela actual y sus colindantes.</p>}
       {affection && (

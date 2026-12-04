@@ -139,3 +139,4 @@ ol.steps li.on { background: var(--accent, #1f5fbf); color: #fff; }
 ul.checks-list { list-style: none; padding: 0; }
 ul.checks-list li { margin: 4px 0; }
 input.floors { width: 56px; }
+.scroll-checks { max-height: 140px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }

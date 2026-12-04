@@ -185,3 +185,22 @@ export function planSheetDefinition(d: PlanSheetData): TDocumentDefinitions {
     defaultStyle: { font: 'Roboto' },
   };
 }
+
+/**
+ * Marco suelto (sin página) de w × h puntos que encuadra los puntos con un margen:
+ * sirve para componer imágenes de mapa (fondo + dibujo) que van dentro de un informe.
+ */
+export function frameLayout(points: Point[], w: number, h: number, margin = 0.35, minSize = 40): SheetLayout {
+  const [minx, miny, maxx, maxy] = bbox(points);
+  const dx = Math.max(maxx - minx, minSize) * (1 + 2 * margin), dy = Math.max(maxy - miny, minSize) * (1 + 2 * margin);
+  const k = Math.max(dx / w, dy / h); // metros por punto
+  const cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
+  const ew = w * k, eh = h * k;
+  return {
+    paper: 'A4', orientation: 'portrait',
+    scale: Math.round(k / (0.0254 / 72)),
+    pageW: w, pageH: h,
+    frame: { x: 0, y: 0, w, h },
+    extent: [cx - ew / 2, cy - eh / 2, cx + ew / 2, cy + eh / 2],
+  };
+}
