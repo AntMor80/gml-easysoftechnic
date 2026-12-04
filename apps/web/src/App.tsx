@@ -235,7 +235,7 @@ export function App() {
             {TABS.map((t) => <button key={t.id} className={t.id === tab ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}
           </nav>
           {tab === 'files' && <FilesPanel state={state} dispatch={dispatch} onOpen={() => input.current?.click()} onSurvey={() => setSurveyOpen(true)} />}
-          {tab === 'vertices' && <VerticesPanel item={selected} dispatch={dispatch} />}
+          {tab === 'vertices' && <VerticesPanel item={selected} dispatch={dispatch} epsg={state.epsg} mode={mode} setMode={setMode} />}
           {tab === 'validate' && <ValidationPanel state={state} dispatch={dispatch} />}
           {tab === 'ops' && <OperationsPanel state={state} dispatch={dispatch} setMode={setMode} mode={mode} />}
           {tab === 'gml' && <GmlPanel state={state} dispatch={dispatch} onWizard={() => setIcucOpen(true)} />}

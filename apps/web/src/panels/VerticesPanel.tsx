@@ -1,3 +1,5 @@
+import { ElevationTool } from './ElevationTool';
+import type { MapMode } from '../map/MapView';
 import { useState } from 'react';
 import { areaSummary, type Polygon } from '@gml/core';
 import type { Action, Item } from '../lib/state';
@@ -10,7 +12,7 @@ function open(r: [number, number][]): [number, number][] {
   return r.length > 1 && r[0]![0] === r[r.length - 1]![0] && r[0]![1] === r[r.length - 1]![1] ? r.slice(0, -1) : r;
 }
 
-export function VerticesPanel({ item, dispatch }: { item?: Item; dispatch: React.Dispatch<Action> }) {
+export function VerticesPanel({ item, dispatch, epsg, mode, setMode }: { item?: Item; dispatch: React.Dispatch<Action>; epsg?: number; mode?: MapMode; setMode?: (m: MapMode) => void }) {
   const [edit, setEdit] = useState(false);
   if (!item) return <div className="panel"><p className="empty">Selecciona un recinto en el mapa o en la lista.</p></div>;
   const sum = areaSummary([{ id: item.id, polygons: item.polygons }]);
@@ -82,6 +84,7 @@ export function VerticesPanel({ item, dispatch }: { item?: Item; dispatch: React
         }),
       )}
       {edit && <p className="hint">Cada cambio se puede deshacer con «Deshacer» en el mapa o Ctrl+Z.</p>}
+      {epsg && <ElevationTool item={item} epsg={epsg} mode={mode} setMode={setMode} />}
     </div>
   );
 }

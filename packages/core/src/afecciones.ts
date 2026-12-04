@@ -73,3 +73,16 @@ export function infoHasFeatures(text: string): boolean | undefined {
 export function isAllowedAfeccionUrl(url: string): boolean {
   try { const u = new URL(url); return u.protocol === 'https:' && AFECCION_HOSTS.includes(u.hostname); } catch { return false; }
 }
+
+/** Modelo digital del terreno del IGN (consulta de cotas por GetFeatureInfo). */
+export const MDT_LAYER = { url: 'https://servicios.idee.es/wms-inspire/mdt', layers: 'EL.GridCoverage' };
+
+/** Saca la cota de una respuesta GetFeatureInfo (texto, HTML o JSON). undefined si no hay. */
+export function parseElevation(text: string): number | undefined {
+  const t = text.replace(/<[^>]+>/g, ' ');
+  const named = t.match(/(?:value_?0?|GRAY_INDEX|Band ?1|altitud|elevaci[oó]n|elevation|valor|cota|height)\W{0,4}[=:]?\s*(-?\d+(?:[.,]\d+)?)/i);
+  const pick = named?.[1] ?? [...t.matchAll(/-?\d+[.,]\d+/g)].map((m) => m[0]).find((v) => { const n = Number(v.replace(',', '.')); return n > -100 && n < 4000; });
+  if (!pick) return undefined;
+  const n = Number(pick.replace(',', '.'));
+  return Number.isFinite(n) && n > -100 && n < 4000 ? n : undefined;
+}

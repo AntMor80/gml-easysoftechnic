@@ -42,3 +42,13 @@ describe('afecciones', () => {
     expect(isAllowedAfeccionUrl('https://evil.example/wms')).toBe(false);
   });
 });
+
+import { parseElevation } from '../src/index.js';
+describe('cotas', () => {
+  it('lee la cota de varias respuestas', () => {
+    expect(parseElevation('GetFeatureInfo results:\n\nLayer \'EL.GridCoverage\'\n  value_0 = \'650.25\'')).toBe(650.25);
+    expect(parseElevation('{"features":[{"properties":{"GRAY_INDEX":712.4}}]}')).toBe(712.4);
+    expect(parseElevation('<table><tr><td>Altitud</td><td>845,3</td></tr></table>')).toBe(845.3);
+    expect(parseElevation('nada')).toBeUndefined();
+  });
+});

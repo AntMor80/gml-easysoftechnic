@@ -393,7 +393,7 @@ export function MapView({ items, epsg, selected, markers, base, catastro, overla
         <div className="map-hint">
           {mode === 'edit' && (selected ? 'Arrastra un vértice para moverlo · arrastra desde un lado para añadir uno · Alt + clic en un vértice para borrarlo · se ajusta a los recintos vecinos' : 'Pulsa un recinto para editarlo')}
           {mode === 'draw' && 'Pulsa en cada vértice · doble clic para terminar · se ajusta a los recintos vecinos'}
-          {mode === 'line' && (lineTarget.current === 'shift' ? 'Par de puntos: pulsa el punto del Catastro y haz doble clic en su posición correcta. Repite para cada par; Esc para terminar' : 'Dibuja la línea de división: pulsa en cada punto y doble clic para terminar')}
+          {mode === 'line' && (lineTarget.current === 'profile' ? 'Perfil: pulsa en cada punto de la línea y doble clic para terminar' : lineTarget.current === 'shift' ? 'Par de puntos: pulsa el punto del Catastro y haz doble clic en su posición correcta. Repite para cada par; Esc para terminar' : 'Dibuja la línea de división: pulsa en cada punto y doble clic para terminar')}
           {mode === 'measure' && (measure || 'Pulsa en cada punto · doble clic para terminar')}
         </div>
       )}
