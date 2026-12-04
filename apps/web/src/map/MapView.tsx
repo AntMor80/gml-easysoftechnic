@@ -30,7 +30,7 @@ import type { AfeccionLayer } from '@gml/core';
 for (const [code, def] of Object.entries(CRS_DEFS)) proj4.defs(`EPSG:${code}`, def.proj4);
 register(proj4);
 
-export type BaseLayer = 'pnoa' | 'pnoaNombres' | 'ignBase' | 'catastro' | 'esriTopo' | 'esriCalles' | 'esriGris' | 'carto' | 'blanco';
+export type BaseLayer = 'pnoa' | 'pnoaNombres' | 'ignBase' | 'catastro' | 'esriTopo' | 'esriCalles' | 'esriGris' | 'blanco';
 
 export const BASE_LABELS: Record<BaseLayer, string> = {
   pnoa: 'Ortofoto PNOA',
@@ -40,7 +40,6 @@ export const BASE_LABELS: Record<BaseLayer, string> = {
   esriTopo: 'ArcGIS topográfico',
   esriCalles: 'ArcGIS callejero',
   esriGris: 'ArcGIS gris claro',
-  carto: 'Mapa de calles (OpenStreetMap, CARTO)',
   blanco: 'Sin fondo',
 };
 
@@ -59,7 +58,7 @@ const ignWmts = (service: string, layer: string, format: string, maxZoom: number
     }),
   });
 
-/** Teselas XYZ de mapas base externos (ArcGIS, CARTO). */
+/** Teselas XYZ de mapas base externos (ArcGIS). */
 const xyz = (url: string, maxZoom: number, attributions: string) =>
   new TileLayer({ preload: 2, source: new XYZ({ url, maxZoom, attributions, crossOrigin: 'anonymous' }) });
 
@@ -90,7 +89,6 @@ const BASES: Record<BaseLayer, () => Layer[]> = {
   esriTopo: () => [xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', 19, 'Esri, HERE, Garmin, © colaboradores de OpenStreetMap, IGN')],
   esriCalles: () => [xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', 19, 'Esri, HERE, Garmin, © colaboradores de OpenStreetMap, IGN')],
   esriGris: () => [xyz('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', 16, 'Esri, HERE, Garmin, © colaboradores de OpenStreetMap')],
-  carto: () => [xyz('https://{a-d}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', 20, '© colaboradores de OpenStreetMap, © CARTO')],
   blanco: () => [],
 };
 

@@ -95,7 +95,7 @@ export function HelpPanel({ section, onClose }: { section: HelpSection; onClose:
             <section id="ayuda-mapa">
               <h2>Mapa y capas</h2>
               <ul>
-                <li><b>Mapa de fondo</b> (desplegable de la cabecera): ortofoto PNOA, ortofoto con calles y nombres, callejero del IGN, Catastro como fondo, mapas base de ArcGIS (topográfico, callejero y gris claro), mapa de calles tipo OpenStreetMap (CARTO) o sin fondo.</li>
+                <li><b>Mapa de fondo</b> (desplegable de la cabecera): ortofoto PNOA, ortofoto con calles y nombres, callejero del IGN, Catastro como fondo, mapas base de ArcGIS (topográfico, callejero y gris claro) o sin fondo.</li>
                 <li><b>Capas</b>: se superponen al fondo. <i>Catastro</i> (parcelas y edificios, al acercar), <i>Ortofoto histórica</i> con selector de vuelo (americano 1956-57, PNOA de cada año…) y transparencia para comparar con la actual, <i>Relieve</i>, <i>Curvas de nivel</i>, <i>Límites municipales</i>, <i>Calles, carreteras y nombres</i> (útil sobre la ortofoto), <i>Toponimia</i> (parajes, cerros, arroyos), <i>Portales y números de calle</i> (al acercar mucho), <i>Ríos y arroyos</i>, <i>Ocupación del suelo</i> (SIOSE) y <i>Mapa topográfico</i> semitransparente.</li>
                 <li><b>Ver todo</b> encuadra los recintos cargados.</li>
                 <li>Abajo a la izquierda se ven las coordenadas del cursor en el sistema de trabajo y la escala.</li>
