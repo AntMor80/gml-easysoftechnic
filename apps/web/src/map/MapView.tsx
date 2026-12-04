@@ -30,14 +30,17 @@ import type { AfeccionLayer } from '@gml/core';
 for (const [code, def] of Object.entries(CRS_DEFS)) proj4.defs(`EPSG:${code}`, def.proj4);
 register(proj4);
 
-export type BaseLayer = 'pnoa' | 'pnoaNombres' | 'ignBase' | 'catastro' | 'fisico' | 'blanco';
+export type BaseLayer = 'pnoa' | 'pnoaNombres' | 'ignBase' | 'catastro' | 'esriTopo' | 'esriCalles' | 'esriGris' | 'carto' | 'blanco';
 
 export const BASE_LABELS: Record<BaseLayer, string> = {
   pnoa: 'Ortofoto PNOA',
   pnoaNombres: 'Ortofoto PNOA con calles y nombres',
   ignBase: 'Callejero IGN (mapa base)',
   catastro: 'Catastro (como fondo)',
-  fisico: 'Mapa físico (relieve)',
+  esriTopo: 'ArcGIS topográfico',
+  esriCalles: 'ArcGIS callejero',
+  esriGris: 'ArcGIS gris claro',
+  carto: 'Mapa de calles (OpenStreetMap, CARTO)',
   blanco: 'Sin fondo',
 };
 
@@ -55,6 +58,10 @@ const ignWmts = (service: string, layer: string, format: string, maxZoom: number
       crossOrigin: 'anonymous',
     }),
   });
+
+/** Teselas XYZ de mapas base externos (ArcGIS, CARTO). */
+const xyz = (url: string, maxZoom: number, attributions: string) =>
+  new TileLayer({ preload: 2, source: new XYZ({ url, maxZoom, attributions, crossOrigin: 'anonymous' }) });
 
 const CATASTRO_WMS = 'https://ovc.catastro.meh.es/Cartografia/WMS/ServidorWMS.aspx';
 const CATASTRO_PARAMS = { SERVICE: 'WMS', VERSION: '1.1.1', LAYERS: 'Catastro', STYLES: '', FORMAT: 'image/png', TRANSPARENT: 'TRUE' };
@@ -80,19 +87,10 @@ const BASES: Record<BaseLayer, () => Layer[]> = {
       }),
     }),
   ],
-  // Mapa físico: relieve sombreado del IGN con viales, ríos y nombres encima.
-  fisico: () => [
-    new TileLayer({
-      preload: 2,
-      source: new XYZ({
-        url: 'https://servicios.idee.es/wmts/mdt?request=GetTile&service=WMTS&VERSION=1.0.0&Layer=Relieve&Style=default&Format=image/jpeg&TileMatrixSet=GoogleMapsCompatible&TileMatrix={z}&TileRow={y}&TileCol={x}',
-        maxZoom: 16,
-        attributions: `Relieve ${IGN}`,
-        crossOrigin: 'anonymous',
-      }),
-    }),
-    ignWmts('ign-base', 'IGNBaseOrto', 'image/png', 18, `Mapa base ${IGN}`),
-  ],
+  esriTopo: () => [xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', 19, 'Esri, HERE, Garmin, © colaboradores de OpenStreetMap, IGN')],
+  esriCalles: () => [xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', 19, 'Esri, HERE, Garmin, © colaboradores de OpenStreetMap, IGN')],
+  esriGris: () => [xyz('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', 16, 'Esri, HERE, Garmin, © colaboradores de OpenStreetMap')],
+  carto: () => [xyz('https://{a-d}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', 20, '© colaboradores de OpenStreetMap, © CARTO')],
   blanco: () => [],
 };
 
