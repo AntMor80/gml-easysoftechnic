@@ -21,7 +21,7 @@ import {
   type DesktopModule,
   type LicensePlan,
 } from '@gml/core/commerce';
-import { catastroUrl, type CatastroQuery } from '@gml/core/catastro-urls';
+import { catastroMapUrl, catastroUrl, type CatastroQuery } from '@gml/core/catastro-urls';
 import type { Config } from './config.js';
 import type { License, Store, User } from './store.js';
 import type { Mailer } from './mailer.js';
@@ -443,6 +443,33 @@ export function createApp({ cfg, store, mailer, payments, fetchText = defaultFet
         cache.set(url, { at: Date.now(), text });
       }
       res.type('application/xml').send(text);
+    }),
+  );
+
+  // Imagen del WMS del Catastro para el fondo de los planos (binario, mismo límite de consultas).
+  api.get(
+    '/catastro-mapa',
+    h(async (req, res) => {
+      const u = (req as AuthedRequest).user;
+      const minute = Math.floor(Date.now() / 60000);
+      const c = hits.get(u.id);
+      if (c && c.minute === minute && c.n >= 60) throw new HttpError(429, 'Demasiadas consultas al Catastro; espera un minuto');
+      hits.set(u.id, c && c.minute === minute ? { minute, n: c.n + 1 } : { minute, n: 1 });
+      const q = req.query as Record<string, string>;
+      let url: string;
+      try {
+        url = catastroMapUrl({ bbox: String(q.bbox ?? '').split(',').map(Number) as [number, number, number, number], epsg: Number(q.epsg), width: Number(q.width), height: Number(q.height) });
+      } catch (e) {
+        throw new HttpError(400, (e as Error).message);
+      }
+      let r: globalThis.Response;
+      try {
+        r = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'GML-EasySoftechnic' } });
+      } catch {
+        throw new HttpError(502, 'No se ha podido conectar con el Catastro; inténtalo de nuevo');
+      }
+      if (!r.ok || !/^image\//.test(r.headers.get('content-type') ?? '')) throw new HttpError(502, 'El Catastro no ha devuelto la imagen');
+      res.type(r.headers.get('content-type')!).send(Buffer.from(await r.arrayBuffer()));
     }),
   );
 

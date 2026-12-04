@@ -5,3 +5,5 @@ export { coordinateReportDefinition, fechaLarga } from './coordinateReport.js';
 export { coordinateReportDocx, docxToBuffer } from './docx.js';
 export { validationReportDefinition, surfaceCertificateDefinition, graphicRepresentationDefinition, colindantesReportDefinition, affectionReportDefinition } from './procedureReports.js';
 export type { Colindante } from './procedureReports.js';
+export { sheetLayout, sheetSvg, planSheetDefinition, backgroundPixels, STANDARD_SCALES } from './planSheet.js';
+export type { SheetLayout, PlanSheetData, Paper, Orientation } from './planSheet.js';

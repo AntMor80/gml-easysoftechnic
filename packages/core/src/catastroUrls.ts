@@ -39,3 +39,28 @@ export function catastroUrl(q: CatastroQuery): string {
   const sq = q.kind === 'parcela' ? 'GetParcel' : 'GetNeighbourParcel';
   return `${OVC}/INSPIRE/wfsCP.aspx?service=wfs&version=2.0.0&request=GetFeature&STOREDQUERIE_ID=${sq}&STOREDQUERY_ID=${sq}&refcat=${rc14}&srsname=EPSG::${q.epsg}`;
 }
+
+export interface MapRequest {
+  bbox: [number, number, number, number];
+  epsg: number;
+  width: number;
+  height: number;
+}
+
+function checkMap(m: MapRequest) {
+  const ok = m.bbox.length === 4 && m.bbox.every(Number.isFinite) && m.bbox[2] > m.bbox[0] && m.bbox[3] > m.bbox[1];
+  if (!ok || !Number.isInteger(m.epsg) || m.epsg < 2000 || m.epsg > 99999) throw new Error('Extensión no válida');
+  if (!(m.width >= 16 && m.width <= 4096 && m.height >= 16 && m.height <= 4096)) throw new Error('Tamaño de imagen no válido');
+}
+
+/** Imagen del WMS del Catastro (parcelas y edificios) para una extensión dada. */
+export function catastroMapUrl(m: MapRequest): string {
+  checkMap(m);
+  return `${OVC}/Cartografia/WMS/ServidorWMS.aspx?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=Catastro&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE&SRS=EPSG:${m.epsg}&BBOX=${m.bbox.join(',')}&WIDTH=${Math.round(m.width)}&HEIGHT=${Math.round(m.height)}`;
+}
+
+/** Ortofoto PNOA de máxima actualidad del IGN (WMS, admite CORS). */
+export function pnoaMapUrl(m: MapRequest): string {
+  checkMap(m);
+  return `https://www.ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=OI.OrthoimageCoverage&STYLES=&FORMAT=image/jpeg&SRS=EPSG:${m.epsg}&BBOX=${m.bbox.join(',')}&WIDTH=${Math.round(m.width)}&HEIGHT=${Math.round(m.height)}`;
+}

@@ -91,6 +91,15 @@ ipcMain.handle('catastro:fetch', async (_e, url) => {
   if (!res.ok) throw new Error(`El Catastro no responde (error ${res.status})`);
   return res.text();
 });
+// Imagen del WMS del Catastro para el fondo de los planos, devuelta como data URL.
+ipcMain.handle('catastro:image', async (_e, url) => {
+  const u = new URL(String(url));
+  if (u.protocol !== 'https:' || u.hostname !== 'ovc.catastro.meh.es' || !/\/Cartografia\/WMS\//i.test(u.pathname)) throw new Error('Dirección no permitida');
+  const res = await fetch(u, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'GML-EasySoftechnic' } });
+  const type = res.headers.get('content-type') ?? '';
+  if (!res.ok || !type.startsWith('image/')) throw new Error('El Catastro no ha devuelto la imagen');
+  return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+});
 ipcMain.handle('shop:open', () => shell.openExternal(`${SERVER}/#cuenta`));
 
 function buildMenu(lic) {

@@ -120,3 +120,6 @@ table.mini tr.sel td { background: rgba(31,95,191,.08); }
 td.nowrap { white-space: nowrap; }
 .exp-btn { text-align: center; }
 .help-btn2 { text-align: center; }
+.logo-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.logo-row img { max-height: 40px; max-width: 120px; border: 1px solid var(--line); background: #fff; }
+label.file-btn { display: inline-block; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 13px; background: var(--panel); }
