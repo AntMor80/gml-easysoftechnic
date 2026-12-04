@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { zipSync, strToU8 } from 'fflate';
 import {
   coordinateReportDefinition, coordinateReportDocx, docxToBuffer, graphicRepresentationDefinition, isValidCadastralReference,
   surfaceCertificateDefinition, validationReportDefinition, writeBuildingGml, writeParcelGml, coordinatesWorkbook, vertexTable,
-  vertexTableCsv, toKml, type ReportData,
+  vertexTableCsv, toKml, type ReportData, affectionReportDefinition, neighbourEffects,
 } from '@gml/core';
 import type { State } from '../lib/state';
 import { download, safeName } from '../lib/download';
@@ -67,6 +67,27 @@ export function ReportsPanel({ state }: { state: State }) {
   const base = safeName(f.referencia || main[0]?.id || 'informe');
   const extra = { superficieRegistral: f.superficieRegistral ? Number(f.superficieRegistral.replace(',', '.')) : undefined };
 
+  // Afección a colindantes: la parcela catastral de la finca es la "parcela actual" traída del
+  // Catastro o, si no, la referencia que más se solapa con lo medido; el resto son colindantes.
+  const medidaItems = own.filter((i) => i.role === 'parcela');
+  const affection = useMemo(() => {
+    if (!medidaItems.length || !allRefs.length) return undefined;
+    const medida = medidaItems.flatMap((i) => i.polygons);
+    let cat = allRefs.filter((i) => i.source === 'Catastro · parcela actual');
+    if (!cat.length) {
+      // Superficie común = superficie catastral − la que deja de ocuparse.
+      const overlap = (polys: typeof medida) => { try { const r = neighbourEffects(medida, polys, []); return r.catastral - r.perdida; } catch { return 0; } };
+      const best = allRefs.map((r) => ({ r, o: overlap(r.polygons) })).sort((x, y) => y.o - x.o)[0];
+      if (!best || best.o <= 0) return undefined;
+      cat = [best.r];
+    }
+    const neigh = allRefs.filter((r) => !cat.includes(r));
+    try {
+      const catastralPolys = cat.flatMap((i) => i.polygons);
+      return { cat, neigh, catastralPolys, result: neighbourEffects(medida, catastralPolys, neigh.map((n) => ({ refcat: n.id, polygons: n.polygons }))) };
+    } catch { return undefined; }
+  }, [state.items]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const reports = [
     { label: 'Informe de coordenadas (PDF)', go: async () => download(`${base}_informe_coordenadas.pdf`, await pdfBlob(coordinateReportDefinition(data()))) },
     { label: 'Informe de coordenadas (Word)', go: async () => download(`${base}_informe_coordenadas.docx`, await docxToBuffer(coordinateReportDocx(data())), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') },
@@ -74,6 +95,19 @@ export function ReportsPanel({ state }: { state: State }) {
     { label: 'Certificado de superficies (PDF)', go: async () => download(`${base}_certificado_superficies.pdf`, await pdfBlob(surfaceCertificateDefinition({ ...data(), ...extra }))) },
     { label: 'Representación gráfica para notaría y registro (PDF)', go: async () => download(`${base}_representacion_grafica.pdf`, await pdfBlob(graphicRepresentationDefinition({ ...data(), fincaRegistral: f.fincaRegistral || undefined, registro: f.registro || undefined }))) },
   ];
+
+  const affectionPdf = async () => {
+    if (!affection) return;
+    const d = data();
+    download(`${base}_afeccion_colindantes.pdf`, await pdfBlob(affectionReportDefinition({
+      ...d,
+      referencia: f.referencia || affection.cat[0]!.id,
+      recintos: medidaItems.map((i) => ({ id: i.id, polygons: i.polygons })),
+      afeccion: affection.result,
+      catastralPolys: affection.catastralPolys,
+      colindantesPolys: affection.neigh.map((n) => n.polygons),
+    })));
+  };
 
   const paquete = async () => {
     if (!(await charge('paqueteDxf'))) return;
@@ -120,6 +154,26 @@ export function ReportsPanel({ state }: { state: State }) {
       {reports.map((r) => (
         <button key={r.label} disabled={!main.length || !!busy} onClick={() => run(r.label, async () => { if (await charge('informe')) await r.go(); })}>{busy === r.label ? 'Generando…' : r.label}</button>
       ))}
+      <h3>Afección a colindantes</h3>
+      {!affection && <p className="hint">Compara tu medición con la parcela catastral y calcula qué superficie gana o pierde cada colindante. Necesita tu parcela medida (papel «parcela») y, de la pestaña Catastro, la parcela actual y sus colindantes.</p>}
+      {affection && (
+        <>
+          <p className="hint">Parcela catastral: <strong>{affection.cat.map((i) => i.id).join(', ')}</strong> ({affection.result.catastral.toFixed(2)} m²) · medida {affection.result.medida.toFixed(2)} m² · {affection.neigh.length} colindante(s).</p>
+          {affection.neigh.length > 0 && (
+            <table className="mini">
+              <thead><tr><th>Colindante</th><th>Cede</th><th>Recibe</th><th></th></tr></thead>
+              <tbody>
+                {affection.result.colindantes.map((c) => (
+                  <tr key={c.refcat}><td>{c.refcat}</td><td>{c.cede >= 0.005 ? c.cede.toFixed(2) : '—'}</td><td>{c.recibe >= 0.005 ? c.recibe.toFixed(2) : '—'}</td><td className={c.afectado ? 'warn' : 'ok'}>{c.afectado ? 'Afectado' : 'No'}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {affection.neigh.length === 0 && <p className="hint">No hay colindantes cargados: búscalos en la pestaña Catastro para ver a quién afecta.</p>}
+          <button disabled={!!busy} onClick={() => run('afeccion', async () => { if (await charge('informe')) await affectionPdf(); })}>{busy === 'afeccion' ? 'Generando…' : 'Informe de afección a colindantes (PDF)'}</button>
+        </>
+      )}
+      <h3>Paquete</h3>
       <button className="primary" disabled={!main.length || !!busy} onClick={() => run('paquete', paquete)}>{busy === 'paquete' ? 'Generando paquete…' : 'Paquete completo del trámite (ZIP)'}</button>
       <p className="hint">El paquete incluye GML de parcela y edificio, CSV, Excel, KML y los cinco documentos.</p>
     </div>

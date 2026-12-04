@@ -3,6 +3,7 @@ import { CRS_DEFS } from '../crs.js';
 import { totalArea } from '../geometry.js';
 import { vertexTable } from '../io/csv.js';
 import type { Polygon } from '../types.js';
+import type { AffectionResult } from '../operations.js';
 import { cf, fechaLarga, nf, personBlock } from './coordinateReport.js';
 import type { ReportData } from './data.js';
 import { planSvg } from './svg.js';
@@ -284,5 +285,85 @@ export function colindantesReportDefinition(data: ReportData & { colindantes: Co
       style: 'note',
       margin: [0, 10, 0, 0],
     },
+  ]);
+}
+
+/**
+ * Informe de afección a colindantes: para cada parcela vecina, superficie que cede a la
+ * finca medida y que recibe de ella, frente a la cartografía catastral (art. 199 LH).
+ */
+export function affectionReportDefinition(data: ReportData & { afeccion: AffectionResult; catastralPolys: Polygon[]; colindantesPolys: Polygon[][] }): TDocumentDefinitions {
+  const a = data.afeccion;
+  const palette = ['#6d4c41', '#2e7d32', '#8e44ad', '#d35400', '#00838f', '#ad1457', '#283593', '#827717'];
+  const signed = (n: number) => `${n >= 0.005 ? '+' : n <= -0.005 ? '−' : ''}${nf(Math.abs(n))}`;
+  const afectados = a.colindantes.filter((c) => c.afectado);
+  const conclusion = afectados.length
+    ? `La representación gráfica propuesta altera la descripción catastral de ${afectados.length} parcela(s) colindante(s): ${afectados.map((c) => c.refcat).join(', ')}. Sus titulares deben ser notificados en el procedimiento del artículo 199 de la Ley Hipotecaria (redacción de la Ley 13/2015).`
+    : 'La representación gráfica propuesta no altera la descripción catastral de ninguna de las parcelas colindantes consultadas.';
+  return frame(data, 'Informe de afección a colindantes', [
+    { text: 'Datos', style: 'h2' },
+    dataTable(baseRows(data)),
+    { text: 'Resumen', style: 'h2' },
+    {
+      table: {
+        widths: ['*', 110],
+        body: [
+          [{ text: 'Superficie catastral de la finca', style: 'label' }, { text: `${nf(a.catastral)} m²`, alignment: 'right' }],
+          [{ text: 'Superficie medida', style: 'label' }, { text: `${nf(a.medida)} m²`, alignment: 'right' }],
+          [{ text: 'Diferencia', style: 'label' }, { text: `${signed(a.medida - a.catastral)} m²`, alignment: 'right' }],
+          [{ text: 'Superficie que se incorpora a la finca', style: 'label' }, { text: `${nf(a.ganada)} m²`, alignment: 'right' }],
+          [{ text: 'Superficie que deja de pertenecer a la finca', style: 'label' }, { text: `${nf(a.perdida)} m²`, alignment: 'right' }],
+        ],
+      },
+      layout: 'lightHorizontalLines',
+    },
+    { text: conclusion, bold: true, color: afectados.length ? '#b26a00' : '#1e7d32', margin: [0, 10, 0, 0] },
+    { text: 'Plano', style: 'h2' },
+    {
+      svg: planSvg([
+        ...data.colindantesPolys.map((p, i) => ({ polygons: p, stroke: palette[i % palette.length]!, label: String(i + 1) })),
+        { polygons: data.catastralPolys, stroke: '#888' },
+        { polygons: a.colindantes.flatMap((c) => c.cedePolys).concat(a.ganadaSinAsignarPolys), stroke: '#c0392b', fill: 'rgba(192,57,43,0.45)' },
+        { polygons: a.colindantes.flatMap((c) => c.recibePolys).concat(a.perdidaSinAsignarPolys), stroke: '#1e7d32', fill: 'rgba(30,125,50,0.45)' },
+        { polygons: data.recintos.flatMap((r) => r.polygons), stroke: '#1f4e8c', numberVertices: true },
+      ]),
+      width: 490,
+    },
+    { text: 'Azul: finca medida. Gris: parcela catastral. Rojo: superficie que se incorpora a la finca. Verde: superficie que la finca deja de ocupar. Números: colindantes de la tabla.', style: 'note', margin: [0, 4, 0, 0] },
+    { text: 'Afección a cada colindante', style: 'h2' },
+    a.colindantes.length
+      ? {
+          table: {
+            headerRows: 1,
+            widths: [16, '*', 62, 54, 54, 62, 40],
+            body: [
+              ['Nº', 'Referencia catastral', 'Sup. catastral', 'Cede a la finca', 'Recibe de la finca', 'Sup. resultante', 'Afectado'].map((t) => ({ text: t, style: 'th', fontSize: 8.5 })),
+              ...a.colindantes.map((c, i) => [
+                String(i + 1),
+                { text: c.refcat, fontSize: 8.5 },
+                { text: nf(c.catastral), alignment: 'right' as const },
+                { text: c.cede >= 0.005 ? nf(c.cede) : '—', alignment: 'right' as const },
+                { text: c.recibe >= 0.005 ? nf(c.recibe) : '—', alignment: 'right' as const },
+                { text: nf(c.resultante), alignment: 'right' as const },
+                { text: c.afectado ? 'Sí' : 'No', bold: c.afectado, color: c.afectado ? '#b26a00' : '#1e7d32' },
+              ]),
+            ],
+          },
+          layout: 'lightHorizontalLines',
+          fontSize: 9,
+        }
+      : { text: 'No hay colindantes cargados. Búsquelos en la pestaña Catastro.' },
+    ...(a.ganadaSinAsignar >= 0.01 || a.perdidaSinAsignar >= 0.01
+      ? [{
+          text: `Además, ${a.ganadaSinAsignar >= 0.01 ? `${nf(a.ganadaSinAsignar)} m² se incorporan desde suelo que no pertenece a ningún colindante consultado` : ''}${a.ganadaSinAsignar >= 0.01 && a.perdidaSinAsignar >= 0.01 ? ' y ' : ''}${a.perdidaSinAsignar >= 0.01 ? `${nf(a.perdidaSinAsignar)} m² dejan de ocuparse sin lindar con ningún colindante consultado` : ''} (vía pública, dominio público u otras parcelas). Compruebe si afecta a bienes de dominio público.`,
+          margin: [0, 8, 0, 0],
+        } as Content]
+      : []),
+    {
+      text: 'Superficies en m², calculadas en proyección UTM del sistema indicado. La superficie que la finca deja de ocupar se atribuye al colindante con el que comparte más lindero; es una estimación que el técnico debe confirmar. Diferencias menores de 0,01 m² se consideran tolerancia de dibujo.',
+      style: 'note',
+      margin: [0, 10, 0, 0],
+    },
+    ...(data.observaciones ? [{ text: 'Observaciones', style: 'h2' } as Content, { text: data.observaciones }] : []),
   ]);
 }

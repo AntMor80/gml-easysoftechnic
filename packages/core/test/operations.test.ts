@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aggregate, splitByArea, splitByLine, splitEqual, totalArea } from '../src/index.js';
+import { aggregate, neighbourEffects, splitByArea, splitByLine, splitEqual, totalArea } from '../src/index.js';
 
 const rect = (x: number, y: number, w: number, h: number) => ({ exterior: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] as [number, number][], interiors: [] });
 const L = { exterior: [[0, 0], [30, 0], [30, 10], [10, 10], [10, 30], [0, 30]] as [number, number][], interiors: [] };
@@ -41,5 +41,27 @@ describe('operaciones parcelarias', () => {
     const parts = splitEqual([rect(0, 0, 30, 10)], 3, 1);
     expect(parts).toHaveLength(3);
     parts.forEach((p) => expect(totalArea(p)).toBeCloseTo(100, 3));
+  });
+});
+
+describe('neighbourEffects', () => {
+  const sq = (x0: number, y0: number, x1: number, y1: number) => ({ exterior: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] as [number, number][], interiors: [] });
+  it('reparte lo ganado y lo perdido entre colindantes', () => {
+    // Catastro: finca 0..10 x 0..10; vecino este 10..20; vecino norte 0..10 x 10..20.
+    // Medida: la finca entra 1 m en el vecino este y retrocede 0,5 m del norte.
+    const medida = [sq(0, 0, 11, 9.5)];
+    const r = neighbourEffects(medida, [sq(0, 0, 10, 10)], [
+      { refcat: 'ESTE', polygons: [sq(10, 0, 20, 10)] },
+      { refcat: 'NORTE', polygons: [sq(0, 10, 10, 20)] },
+      { refcat: 'LEJOS', polygons: [sq(50, 50, 60, 60)] },
+    ]);
+    const [este, norte, lejos] = r.colindantes;
+    expect(este!.cede).toBeCloseTo(9.5, 6);
+    expect(este!.afectado).toBe(true);
+    expect(norte!.recibe).toBeCloseTo(5, 6);
+    expect(norte!.resultante).toBeCloseTo(105, 6);
+    expect(lejos!.afectado).toBe(false);
+    expect(r.ganada).toBeCloseTo(9.5, 6);
+    expect(r.ganadaSinAsignar).toBeCloseTo(0, 6);
   });
 });

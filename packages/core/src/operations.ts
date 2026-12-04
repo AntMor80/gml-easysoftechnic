@@ -3,7 +3,7 @@
  * Trabajan en coordenadas proyectadas (UTM), en metros.
  */
 import polygonClipping, { type MultiPolygon as PcMulti, type Polygon as PcPoly, type Ring as PcRing } from 'polygon-clipping';
-import { bbox, closeRing, totalArea } from './geometry.js';
+import { bbox, closeRing, distancePointRing, totalArea } from './geometry.js';
 import type { Point, Polygon } from './types.js';
 
 const toPcRing = (r: Point[]): PcRing => closeRing(r).map(([x, y]) => [x, y] as [number, number]);
@@ -162,4 +162,106 @@ function closestSide(polys: Polygon[], ref: [Point, Point]): number {
     if (score < bestScore) { bestScore = score; best = i; }
   }
   return best;
+}
+
+export interface NeighbourEffect {
+  refcat: string;
+  /** Superficie del colindante según Catastro. */
+  catastral: number;
+  /** Parte del colindante que pasa a la finca medida (el colindante la pierde). */
+  cede: number;
+  cedePolys: Polygon[];
+  /** Parte de la finca catastral que deja de serlo y queda junto a este colindante (estimación). */
+  recibe: number;
+  recibePolys: Polygon[];
+  /** Superficie resultante estimada del colindante. */
+  resultante: number;
+  afectado: boolean;
+}
+
+export interface AffectionResult {
+  catastral: number;
+  medida: number;
+  /** Superficie ganada respecto de la parcela catastral. */
+  ganada: number;
+  /** Superficie perdida respecto de la parcela catastral. */
+  perdida: number;
+  colindantes: NeighbourEffect[];
+  /** Superficie ganada que no pertenece a ningún colindante cargado (vía pública, parcelas no consultadas…). */
+  ganadaSinAsignar: number;
+  ganadaSinAsignarPolys: Polygon[];
+  /** Superficie perdida que no linda con ningún colindante cargado. */
+  perdidaSinAsignar: number;
+  perdidaSinAsignarPolys: Polygon[];
+}
+
+/** Longitud del contorno de `piece` que queda a menos de `gap` m de `target` (muestreo cada ~0,1 m). */
+function contactLength(piece: Polygon, target: Polygon[], gap: number): number {
+  const rings = target.flatMap((t) => [t.exterior, ...t.interiors]);
+  const ring = closeRing(piece.exterior);
+  let len = 0;
+  for (let i = 0; i < ring.length - 1; i++) {
+    const a = ring[i]!, b = ring[i + 1]!;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.ceil(l / 0.1));
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      const q: Point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      if (rings.some((r) => distancePointRing(q, r) <= gap)) len += l / n;
+    }
+  }
+  return len;
+}
+
+/**
+ * Afección a colindantes (art. 199 LH, Ley 13/2015): compara la finca medida con la parcela catastral
+ * y calcula, para cada colindante, la superficie que cede a la finca y la que recibe de ella.
+ * La superficie perdida por la finca se atribuye al colindante con más lindero en contacto (a menos de `maxGap` m).
+ * Diferencias menores que `tol` m² se consideran ruido de dibujo.
+ */
+export function neighbourEffects(
+  medida: Polygon[],
+  catastral: Polygon[],
+  colindantes: { refcat: string; polygons: Polygon[] }[],
+  tol = 0.01,
+  maxGap = 1,
+): AffectionResult {
+  const M = toPcMulti(medida);
+  const C = toPcMulti(catastral);
+  const gained = fromPc(polygonClipping.difference(M, C));
+  const lost = fromPc(polygonClipping.difference(C, M));
+  const effects: NeighbourEffect[] = colindantes.map((n) => {
+    const cedePolys = fromPc(polygonClipping.intersection(M, toPcMulti(n.polygons))).filter((p) => totalArea([p]) >= tol / 10);
+    return { refcat: n.refcat, catastral: totalArea(n.polygons), cede: totalArea(cedePolys), cedePolys, recibe: 0, recibePolys: [], resultante: 0, afectado: false };
+  });
+  const lostFree: Polygon[] = [];
+  for (const piece of lost) {
+    if (totalArea([piece]) < tol / 10) continue;
+    // Se atribuye al colindante con más contorno en contacto con el trozo perdido.
+    let best = -1, bestL = 0;
+    colindantes.forEach((n, i) => {
+      const l = contactLength(piece, n.polygons, maxGap);
+      if (l > bestL) { bestL = l; best = i; }
+    });
+    if (best >= 0) effects[best]!.recibePolys.push(piece);
+    else lostFree.push(piece);
+  }
+  for (const e of effects) {
+    e.recibe = totalArea(e.recibePolys);
+    e.resultante = e.catastral - e.cede + e.recibe;
+    e.afectado = e.cede >= tol || e.recibe >= tol;
+  }
+  const cededTotal = effects.flatMap((e) => e.cedePolys);
+  const gainedFree = cededTotal.length ? fromPc(polygonClipping.difference(toPcMulti(gained), toPcMulti(cededTotal))) : gained;
+  return {
+    catastral: totalArea(catastral),
+    medida: totalArea(medida),
+    ganada: totalArea(gained),
+    perdida: totalArea(lost),
+    colindantes: effects,
+    ganadaSinAsignar: totalArea(gainedFree),
+    ganadaSinAsignarPolys: gainedFree,
+    perdidaSinAsignar: totalArea(lostFree),
+    perdidaSinAsignarPolys: lostFree,
+  };
 }

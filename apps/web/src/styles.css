@@ -105,3 +105,7 @@ button.credits { cursor: pointer; text-align: center; }
 input.coord { width: 100%; padding: 2px 4px; font-variant-numeric: tabular-nums; text-align: right; }
 .row-actions { white-space: nowrap; }
 .row-actions button { padding: 0 6px; }
+table.mini { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0 8px; }
+table.mini th, table.mini td { text-align: left; padding: 3px 4px; border-bottom: 1px solid #e3e7ee; }
+table.mini td.warn { color: var(--warn); font-weight: 600; }
+table.mini td.ok { color: #1e7d32; }
