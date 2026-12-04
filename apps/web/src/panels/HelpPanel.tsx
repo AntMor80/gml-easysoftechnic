@@ -2,19 +2,22 @@ import { useEffect, useRef } from 'react';
 
 /** Secciones de la ayuda. El id permite abrirla directamente en una sección. */
 export type HelpSection =
-  | 'inicio' | 'flujos' | 'mapa' | 'files' | 'vertices' | 'validate' | 'gml' | 'export' | 'reports' | 'catastro' | 'account' | 'errores' | 'faq';
+  | 'inicio' | 'flujos' | 'mapa' | 'edicion' | 'files' | 'vertices' | 'validate' | 'ops' | 'gml' | 'export' | 'reports' | 'catastro' | 'expedientes' | 'account' | 'errores' | 'faq';
 
 const TOC: { id: HelpSection; title: string }[] = [
   { id: 'inicio', title: 'Primeros pasos' },
   { id: 'flujos', title: 'Pasos para cada trámite' },
   { id: 'mapa', title: 'Mapa y capas' },
-  { id: 'files', title: 'Archivos' },
+  { id: 'edicion', title: 'Editar y dibujar en el mapa' },
+  { id: 'files', title: 'Archivos y levantamientos' },
   { id: 'vertices', title: 'Vértices' },
   { id: 'validate', title: 'Validar' },
+  { id: 'ops', title: 'Operaciones' },
   { id: 'gml', title: 'Crear GML' },
   { id: 'export', title: 'Exportar' },
   { id: 'reports', title: 'Informes' },
-  { id: 'catastro', title: 'Catastro' },
+  { id: 'catastro', title: 'Catastro y afecciones' },
+  { id: 'expedientes', title: 'Expedientes' },
   { id: 'account', title: 'Mi cuenta y licencias' },
   { id: 'errores', title: 'Errores frecuentes' },
   { id: 'faq', title: 'Preguntas frecuentes' },
@@ -97,7 +100,21 @@ export function HelpPanel({ section, onClose }: { section: HelpSection; onClose:
                 <li><b>Ver todo</b> encuadra los recintos cargados.</li>
                 <li>Abajo a la izquierda se ven las coordenadas del cursor en el sistema de trabajo y la escala.</li>
                 <li>Pulsar un recinto lo selecciona y numera sus vértices.</li>
+                <li><b>Afecciones</b> (en el menú Capas): dominio público hidráulico, zonas inundables, costas, carreteras y ferrocarriles, vías pecuarias y Red Natura 2000, de los servicios oficiales. Con <i>Añadir capa WMS</i> puedes poner cualquier otro servicio, por ejemplo el planeamiento urbanístico de tu comunidad o ayuntamiento (dirección del servicio y nombre de la capa).</li>
               </ul>
+            </section>
+
+            <section id="ayuda-edicion">
+              <h2>Editar y dibujar en el mapa</h2>
+              <p>Botones a la izquierda del mapa:</p>
+              <ul>
+                <li><b>Seleccionar</b>: pulsa un recinto para elegirlo.</li>
+                <li><b>Editar vértices</b>: arrastra un vértice para moverlo; arrastra desde un punto de un lado para crear un vértice nuevo; Alt + clic sobre un vértice lo borra. Los vértices se ajustan solos a los de otros recintos cercanos (imán).</li>
+                <li><b>Dibujar recinto</b>: pulsa en cada vértice y haz doble clic para cerrar. El recinto nuevo aparece en Archivos como parcela: cámbiale el identificador y el papel.</li>
+                <li><b>Medir</b>: distancias y, si cierras el contorno, superficie.</li>
+                <li><b>Deshacer</b> (o Ctrl+Z): vuelve atrás cualquier cambio de geometría. <b>Esc</b> vuelve a Seleccionar.</li>
+              </ul>
+              <p>En la pestaña <i>Vértices</i> también puedes escribir las coordenadas exactas, insertar o borrar vértices, invertir el sentido o cambiar el vértice inicial.</p>
             </section>
 
             <section id="ayuda-files">
@@ -108,7 +125,9 @@ export function HelpPanel({ section, onClose }: { section: HelpSection; onClose:
                 <li><b>DXF</b>: polilíneas (también con arcos), líneas sueltas que formen un contorno cerrado, arcos y círculos. Los arcos se convierten en tramos rectos con 2 cm de flecha máxima, como pide el Catastro.</li>
                 <li><b>TXT / CSV</b> de coordenadas «X Y» o «nº X Y», con espacio, tabulador, coma o punto y coma; también la salida del comando <b>LIST</b> de AutoCAD copiada a un .txt.</li>
                 <li><b>GeoJSON</b>.</li>
+                <li><b>Expediente</b> (.gmlexp) guardado con esta aplicación.</li>
               </ul>
+              <p><b>Importar levantamiento (estación total / GNSS)</b>: ficheros de puntos TXT o CSV (número, X, Y, cota y código, en orden PENZD o PNEZD; se detecta solo) y Leica GSI. Los puntos con el mismo código forman un recinto, unidos en el orden en que se tomaron. Usa un código por recinto (LIN1, LIN2, EDI1…). El programa propone el papel por el código (LIN/PAR → parcela, EDI/CON → edificio, PIS → piscina) y puedes cambiarlo antes de importar.</p>
               <p>Para cada recinto puedes cambiar el <b>identificador</b>, el <b>papel</b>, mostrarlo u ocultarlo y quitarlo. El papel decide qué se hace con él:</p>
               <ul>
                 <li><b>Parcela</b>: va al GML de parcela y a los informes.</li>
@@ -132,13 +151,35 @@ export function HelpPanel({ section, onClose }: { section: HelpSection; onClose:
               </ul>
             </section>
 
+            <section id="ayuda-ops">
+              <h2>Operaciones</h2>
+              <h3>Segregar o dividir</h3>
+              <ul>
+                <li><b>Superficie exacta</b>: indica los m² a segregar y el lado al que es paralela la línea de división; el programa calcula la línea exacta.</li>
+                <li><b>Partes iguales</b>: divide la parcela en el número de partes que digas.</li>
+                <li><b>Por una línea</b>: dibuja la línea en el mapa (clic en cada punto, doble clic para terminar).</li>
+                <li>Si marcas <i>Conservar la parcela original</i>, queda como referencia (finca matriz). Las resultantes se llaman _SEG/_RESTO, _1, _2… o _A/_B: cámbiales el nombre en Archivos.</li>
+              </ul>
+              <h3>Agregar</h3>
+              <p>Marca las parcelas y pulsa Agregar: se unen en una sola (las que no se tocan quedan como recintos de la misma finca).</p>
+              <h3>Corregir Catastro desplazado</h3>
+              <p>Cuando la cartografía catastral aparece movida respecto de tu medición o de la ortofoto:</p>
+              <ul>
+                <li><b>Automático</b>: ajusta el Catastro a tu medición emparejando los linderos que coinciden y descartando los que no (el que quieres rectificar).</li>
+                <li><b>Pares de puntos</b>: pulsa un punto del Catastro y haz doble clic en su posición correcta; repite. Con un par solo se traslada; con dos o más se calcula también el giro.</li>
+                <li>Elige <i>solo traslación</i>, <i>traslación y giro</i> o <i>Helmert</i> (con escala). Verás el desplazamiento, el giro y el error medio antes de aplicarlo, y se puede deshacer.</li>
+              </ul>
+            </section>
+
             <section id="ayuda-gml">
               <h2>Crear GML</h2>
               <ul>
                 <li><b>Sistema de referencia</b>: el huso UTM ETRS89 de la zona (29, 30 o 31 en la península; 28 en Canarias). Debe coincidir con el de tus coordenadas.</li>
                 <li><b>Decimales</b>: el Catastro recomienda 2 en coordenadas. La superficie se escribe sin decimales salvo que elijas otra cosa.</li>
                 <li><b>GML de parcela</b>: una o varias parcelas. Si el identificador es una referencia catastral válida se usa el espacio de nombres ES.SDGC.CP; si no, ES.LOCAL.CP (parcelas nuevas).</li>
-                <li><b>GML de edificio</b>: los datos que pide el ICUC (plantas sobre rasante, estado, uso, año, superficie construida y viviendas). Las piscinas salen como «otras construcciones».</li>
+                <li><b>GML de edificio</b>: los datos que pide el ICUC (estado, uso, año, superficie construida y viviendas). Las piscinas salen como «otras construcciones».</li>
+                <li><b>Edificios por plantas</b>: dibuja un recinto (papel «edificio») por cada zona con distinto número de plantas y escribe en la tabla sus plantas sobre y bajo rasante. Si marcas que forman un único edificio, el GML lleva la huella total y cada volumen como parte del edificio. La superficie construida se calcula sola (huella × plantas) si no la escribes.</li>
+                <li><b>Asistente ICUC</b>: te guía en seis pasos (parcela, edificaciones, plantas, datos, comprobación y generar). En la comprobación verifica que cada construcción queda dentro de la parcela y que no hay errores de geometría.</li>
                 <li>El programa orienta los contornos como exige el Catastro (exterior antihorario, islas horario) y usa punto decimal.</li>
               </ul>
             </section>
@@ -164,8 +205,11 @@ export function HelpPanel({ section, onClose }: { section: HelpSection; onClose:
                 <li><b>Informe de validación</b>: resultado de las comprobaciones, con los errores señalados en el plano.</li>
                 <li><b>Certificado de superficies</b>: superficie medida, catastral (si hay recinto de referencia) y registral.</li>
                 <li><b>Representación gráfica para notaría y registro</b>.</li>
+                <li><b>Plano a escala</b> (PDF A4 o A3, horizontal o vertical): ortofoto y Catastro de fondo (y las afecciones que tengas activadas), cuadrícula UTM, norte, escala gráfica y cajetín con tu logo, tus datos, título y número de plano. La escala se elige sola o la fijas tú (1:100 a 1:25.000). Imprímelo a tamaño real (100 %) para conservar la escala.</li>
+                <li><b>Afección a colindantes</b>: compara tu parcela medida con la catastral y calcula cuánto cede o recibe cada colindante, con plano en colores y la conclusión para el procedimiento del art. 199 de la Ley Hipotecaria. Necesita tu parcela (papel «parcela») y, de la pestaña Catastro, la parcela actual y sus colindantes.</li>
                 <li><b>Paquete completo (ZIP)</b>: GML de parcela y de edificio, CSV, Excel, KML y los cinco documentos.</li>
               </ul>
+              <p>El <b>logo</b> se añade en el apartado Técnico (PNG o JPG, hasta 400 KB) y sale en todos los documentos.</p>
               <p className="hint">Para que los informes comparen tu medición con el Catastro, carga la parcela catastral (pestaña Catastro): queda como «Referencia» y se dibuja en gris.</p>
             </section>
 
@@ -177,6 +221,18 @@ export function HelpPanel({ section, onClose }: { section: HelpSection; onClose:
                 <li><b>Buscar colindantes</b>: dibuja las parcelas vecinas y las lista con referencia, dirección, uso y superficie. Se descargan en CSV o en un informe PDF con plano numerado.</li>
                 <li>Los <b>titulares</b> son datos protegidos y no se muestran: se obtienen con la certificación catastral.</li>
                 <li>Esta pestaña necesita conexión. En el archivo HTML de prueba no funciona porque el Catastro bloquea esas consultas; sí funciona con iniciar-web.bat, en la web publicada y en la aplicación de escritorio.</li>
+              </ul>
+              <h3>Afecciones sectoriales</h3>
+              <p>Marca las capas (aguas, costas, infraestructuras, medio natural y las que hayas añadido) para verlas en el mapa, y pulsa <b>Comprobar</b>: el programa pregunta a cada servicio oficial si hay algo en los vértices y en puntos interiores de la parcela, y responde «Afecta», «No afecta» o «No comprobado» (si el servicio no responde). El resultado se descarga en CSV. Es orientativo: el informe vinculante lo emite el organismo competente (confederación hidrográfica, Costas, carreteras, medio ambiente…).</p>
+            </section>
+
+            <section id="ayuda-expedientes">
+              <h2>Expedientes</h2>
+              <ul>
+                <li>El botón <b>Expedientes</b> de la cabecera guarda todo el trabajo: recintos con sus cambios, sistema de referencia, datos del informe y del edificio, cliente y notas.</li>
+                <li><b>Guardar en este equipo</b>: queda en el navegador o en la aplicación. Mientras el expediente está abierto, los cambios se guardan solos.</li>
+                <li><b>Guardar como archivo (.gmlexp)</b>: para copia de seguridad o para abrirlo en otro ordenador (también arrastrándolo al mapa).</li>
+                <li>Si cierras sin guardar, <b>Recuperar</b> devuelve la última sesión.</li>
               </ul>
             </section>
 
