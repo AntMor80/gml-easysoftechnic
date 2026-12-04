@@ -11,6 +11,7 @@ import { ExportPanel } from './panels/ExportPanel';
 import { ReportsPanel } from './panels/ReportsPanel';
 import { AccountPanel } from './panels/AccountPanel';
 import { CatastroPanel } from './panels/CatastroPanel';
+import { OperationsPanel } from './panels/OperationsPanel';
 import { HelpPanel, type HelpSection } from './panels/HelpPanel';
 import { useAccount } from './lib/account';
 import { LicensePanel } from './panels/LicensePanel';
@@ -20,6 +21,7 @@ const BASE_TABS = [
   { id: 'files', label: 'Archivos' },
   { id: 'vertices', label: 'Vértices' },
   { id: 'validate', label: 'Validar' },
+  { id: 'ops', label: 'Operaciones' },
   { id: 'gml', label: 'Crear GML' },
   { id: 'export', label: 'Exportar' },
   { id: 'reports', label: 'Informes' },
@@ -179,6 +181,7 @@ export function App() {
           {tab === 'files' && <FilesPanel state={state} dispatch={dispatch} onOpen={() => input.current?.click()} />}
           {tab === 'vertices' && <VerticesPanel item={selected} dispatch={dispatch} />}
           {tab === 'validate' && <ValidationPanel state={state} dispatch={dispatch} />}
+          {tab === 'ops' && <OperationsPanel state={state} dispatch={dispatch} setMode={setMode} />}
           {tab === 'gml' && <GmlPanel state={state} dispatch={dispatch} />}
           {tab === 'export' && <ExportPanel state={state} />}
           {tab === 'reports' && <ReportsPanel state={state} />}
