@@ -16,6 +16,11 @@ import { Circle, Fill, Stroke, Style, Text } from 'ol/style';
 import { register } from 'ol/proj/proj4';
 import { transform } from 'ol/proj';
 import { ScaleLine } from 'ol/control';
+import { Draw, Modify, Snap } from 'ol/interaction';
+import LineString from 'ol/geom/LineString';
+import OlPolygon from 'ol/geom/Polygon';
+import { getLength } from 'ol/sphere';
+import type { Polygon } from '@gml/core';
 import proj4 from 'proj4';
 import { CRS_DEFS, closeRing } from '@gml/core';
 import type { Item, Role } from '../lib/state';
@@ -101,9 +106,29 @@ interface Props {
   onSelect: (uid?: string) => void;
   onMapClick?: (p: [number, number]) => void;
   fitKey: number;
+  /** Modo de trabajo del mapa. */
+  mode?: MapMode;
+  /** Geometría editada del recinto seleccionado (en el sistema de trabajo). */
+  onGeometry?: (uid: string, polygons: Polygon[]) => void;
+  /** Recinto dibujado nuevo (en el sistema de trabajo). */
+  onDrawn?: (polygons: Polygon[]) => void;
+  /** Línea dibujada (segregación por línea). */
+  onLine?: (line: [number, number][]) => void;
+  onMode?: (m: MapMode) => void;
+  onUndo?: () => void;
+  canUndo?: boolean;
 }
 
-export function MapView({ items, epsg, selected, markers, base, catastro, overlays, historic, historicOpacity, onSelect, onMapClick, fitKey }: Props) {
+export type MapMode = 'select' | 'edit' | 'draw' | 'measure' | 'line';
+
+/** Quita el punto de cierre repetido de un anillo. */
+const openRing = (r: [number, number][]) =>
+  r.length > 1 && r[0]![0] === r[r.length - 1]![0] && r[0]![1] === r[r.length - 1]![1] ? r.slice(0, -1) : r;
+
+export function MapView({ items, epsg, selected, markers, base, catastro, overlays, historic, historicOpacity, onSelect, onMapClick, fitKey, mode = 'select', onGeometry, onDrawn, onLine, onMode, onUndo, canUndo }: Props) {
+  const editSrc = useRef(new VectorSource());
+  const drawSrc = useRef(new VectorSource());
+  const [measure, setMeasure] = useState('');
   const div = useRef<HTMLDivElement>(null);
   const map = useRef<OlMap>();
   const vector = useRef(new VectorSource());
@@ -126,13 +151,22 @@ export function MapView({ items, epsg, selected, markers, base, catastro, overla
   const [catStatus, setCatStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
   const [zoom, setZoom] = useState(6);
   const [cursor, setCursor] = useState<string>('');
-  const cb = useRef({ onSelect, onMapClick, epsg });
-  cb.current = { onSelect, onMapClick, epsg };
+  const cb = useRef({ onSelect, onMapClick, epsg, onGeometry, onDrawn, onLine, mode, selected });
+  cb.current = { onSelect, onMapClick, epsg, onGeometry, onDrawn, onLine, mode, selected };
 
   useEffect(() => {
     const m = new OlMap({
       target: div.current!,
-      layers: [catLayer.current, new VectorLayer({ source: vector.current, zIndex: 2 })],
+      layers: [
+        catLayer.current,
+        new VectorLayer({ source: vector.current, zIndex: 2 }),
+        new VectorLayer({ source: editSrc.current, zIndex: 3 }),
+        new VectorLayer({
+          source: drawSrc.current,
+          zIndex: 4,
+          style: new Style({ stroke: new Stroke({ color: '#e8590c', width: 2, lineDash: [6, 4] }), fill: new Fill({ color: 'rgba(232,89,12,0.12)' }) }),
+        }),
+      ],
       view: new View({ center: transform([-3.7, 40.4], 'EPSG:4326', 'EPSG:3857'), zoom: 6, maxZoom: 21 }),
       controls: [new ScaleLine()],
     });
@@ -141,6 +175,7 @@ export function MapView({ items, epsg, selected, markers, base, catastro, overla
       setCursor(`X ${p[0]!.toFixed(2)}  Y ${p[1]!.toFixed(2)}`);
     });
     m.on('singleclick', (e) => {
+      if (cb.current.mode !== 'select' && cb.current.mode !== 'edit') return;
       const f = m.forEachFeatureAtPixel(e.pixel, (f) => f, { hitTolerance: 3 });
       cb.current.onSelect((f?.get('uid') as string | undefined) ?? undefined);
       const p = transform(e.coordinate, 'EPSG:3857', `EPSG:${cb.current.epsg}`);
@@ -162,6 +197,7 @@ export function MapView({ items, epsg, selected, markers, base, catastro, overla
     });
     m.getView().on('change:resolution', () => setZoom(m.getView().getZoom() ?? 0));
     map.current = m;
+    (window as unknown as { __gmlMap?: OlMap }).__gmlMap = m; // para pruebas automáticas
     return () => m.setTarget(undefined);
   }, []);
 
@@ -208,6 +244,7 @@ export function MapView({ items, epsg, selected, markers, base, catastro, overla
   useEffect(() => {
     const src = vector.current;
     src.clear();
+    editSrc.current.clear();
     const proj = `EPSG:${epsg}`;
     const tr = (p: [number, number]) => transform(p, proj, 'EPSG:3857');
     for (const it of items) {
@@ -215,7 +252,8 @@ export function MapView({ items, epsg, selected, markers, base, catastro, overla
       const geom = new MultiPolygon(it.polygons.map((p) => [p.exterior, ...p.interiors].map((r) => closeRing(r).map(tr))));
       const f = new Feature({ geometry: geom, uid: it.uid });
       f.setStyle(styleFor(it.role, it.uid === selected));
-      src.addFeature(f);
+      // En modo edición el recinto seleccionado va a su propia capa, que es la que se puede modificar.
+      (mode === 'edit' && it.uid === selected ? editSrc.current : src).addFeature(f);
       if (it.uid === selected) {
         it.polygons.forEach((p) =>
           closeRing(p.exterior).slice(0, -1).forEach((v, i) => {
@@ -234,7 +272,75 @@ export function MapView({ items, epsg, selected, markers, base, catastro, overla
       mf.setStyle(new Style({ image: new Circle({ radius: 10, stroke: new Stroke({ color: '#e03131', width: 3 }) }) }));
       src.addFeature(mf);
     }
-  }, [items, epsg, selected, markers]);
+  }, [items, epsg, selected, markers, mode]);
+
+  // Herramientas de edición: se recrean al cambiar de modo.
+  useEffect(() => {
+    const m = map.current!;
+    const added: (Modify | Draw | Snap)[] = [];
+    const toWork = (c: number[]) => {
+      const p = transform(c, 'EPSG:3857', `EPSG:${cb.current.epsg}`);
+      return [p[0]!, p[1]!] as [number, number];
+    };
+    const geomToPolygons = (g: MultiPolygon | OlPolygon): Polygon[] => {
+      const polys = g instanceof MultiPolygon ? g.getCoordinates() : [g.getCoordinates()];
+      return polys.map((rings) => ({
+        exterior: openRing(rings[0]!.map(toWork)),
+        interiors: rings.slice(1).map((r) => openRing(r.map(toWork))),
+      }));
+    };
+    setMeasure('');
+    drawSrc.current.clear();
+    if (mode === 'edit') {
+      // Mover: arrastrar un vértice. Añadir: arrastrar desde un lado. Borrar: Alt + clic en el vértice.
+      const mod = new Modify({ source: editSrc.current, pixelTolerance: 10 });
+      mod.on('modifyend', (e) => {
+        const f = e.features.item(0);
+        const uid = f?.get('uid') as string | undefined;
+        if (uid) cb.current.onGeometry?.(uid, geomToPolygons(f!.getGeometry() as MultiPolygon));
+      });
+      added.push(mod);
+    }
+    if (mode === 'draw' || mode === 'measure' || mode === 'line') {
+      const draw = new Draw({ source: drawSrc.current, type: mode === 'draw' ? 'Polygon' : mode === 'line' ? 'LineString' : 'LineString' });
+      draw.on('drawstart', (e) => {
+        drawSrc.current.clear();
+        if (mode === 'measure') {
+          e.feature.getGeometry()!.on('change', (ev) => {
+            const g = ev.target as LineString;
+            setMeasure(`${(getLength(g) ).toFixed(2)} m`);
+          });
+        }
+      });
+      draw.on('drawend', (e) => {
+        const g = e.feature.getGeometry()!;
+        if (mode === 'draw') {
+          cb.current.onDrawn?.(geomToPolygons(g as OlPolygon));
+          setTimeout(() => drawSrc.current.clear(), 0);
+        } else if (mode === 'line') {
+          cb.current.onLine?.((g as LineString).getCoordinates().map(toWork));
+        } else {
+          const line = g as LineString;
+          const coords = line.getCoordinates();
+          const closed = coords.length > 3 ? new OlPolygon([[...coords, coords[0]!]]) : undefined;
+          // Medidas en el sistema de trabajo (UTM): distancias reales en el terreno de la proyección.
+          const w = coords.map(toWork);
+          let len = 0;
+          for (let i = 1; i < w.length; i++) len += Math.hypot(w[i]![0] - w[i - 1]![0], w[i]![1] - w[i - 1]![1]);
+          let area = 0;
+          for (let i = 0; i < w.length; i++) { const a = w[i]!; const b = w[(i + 1) % w.length]!; area += a[0] * b[1] - b[0] * a[1]; }
+          setMeasure(`Longitud ${len.toFixed(2)} m${closed ? ` · Superficie cerrando el contorno ${Math.abs(area / 2).toFixed(2)} m²` : ''}`);
+        }
+      });
+      added.push(draw);
+    }
+    if (mode !== 'select') {
+      // Ajuste a vértices y lados de los demás recintos (medianeras exactas).
+      added.push(new Snap({ source: vector.current, pixelTolerance: 12 }), new Snap({ source: editSrc.current, pixelTolerance: 12 }));
+    }
+    added.forEach((i) => m.addInteraction(i));
+    return () => added.forEach((i) => m.removeInteraction(i));
+  }, [mode]);
 
   useEffect(() => {
     const ext = vector.current.getExtent();
@@ -245,6 +351,22 @@ export function MapView({ items, epsg, selected, markers, base, catastro, overla
     <div className="map-wrap">
       <div ref={div} className="map" />
       <div className="cursor">{cursor} · EPSG:{epsg}</div>
+      {onMode && (
+        <div className="map-tools">
+          {([['select', 'Seleccionar'], ['edit', 'Editar vértices'], ['draw', 'Dibujar recinto'], ['measure', 'Medir']] as [MapMode, string][]).map(([k, l]) => (
+            <button key={k} className={mode === k ? 'on' : ''} onClick={() => onMode(k)}>{l}</button>
+          ))}
+          <button disabled={!canUndo} onClick={onUndo} title="Ctrl+Z">Deshacer</button>
+        </div>
+      )}
+      {mode !== 'select' && (
+        <div className="map-hint">
+          {mode === 'edit' && (selected ? 'Arrastra un vértice para moverlo · arrastra desde un lado para añadir uno · Alt + clic en un vértice para borrarlo · se ajusta a los recintos vecinos' : 'Pulsa un recinto para editarlo')}
+          {mode === 'draw' && 'Pulsa en cada vértice · doble clic para terminar · se ajusta a los recintos vecinos'}
+          {mode === 'line' && 'Dibuja la línea de división: pulsa en cada punto y doble clic para terminar'}
+          {mode === 'measure' && (measure || 'Pulsa en cada punto · doble clic para terminar')}
+        </div>
+      )}
       {catastro && (
         <div className={`cat-status ${catStatus === 'error' ? 'err' : ''}`}>
           {zoom < 15

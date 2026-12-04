@@ -20,11 +20,16 @@ export interface State {
   selected?: string;
   issues: { uid: string; issues: Issue[] }[];
   messages: { kind: 'info' | 'error'; text: string; at: number }[];
+  /** Geometrías anteriores para deshacer ediciones (las más recientes al final). */
+  history?: { uid: string; polygons: Polygon[] }[];
 }
 
 export type Action =
   | { type: 'add'; items: Item[] }
   | { type: 'update'; uid: string; patch: Partial<Item> }
+  /** Cambio de geometría que se puede deshacer. */
+  | { type: 'geometry'; uid: string; polygons: Polygon[] }
+  | { type: 'undo' }
   | { type: 'remove'; uid: string }
   | { type: 'select'; uid?: string }
   | { type: 'epsg'; epsg: number }
@@ -41,6 +46,21 @@ export function reducer(s: State, a: Action): State {
       return { ...s, items: [...s.items, ...a.items], selected: a.items[0]?.uid ?? s.selected };
     case 'update':
       return { ...s, items: s.items.map((i) => (i.uid === a.uid ? { ...i, ...a.patch } : i)) };
+    case 'geometry': {
+      const prev = s.items.find((i) => i.uid === a.uid);
+      if (!prev) return s;
+      return {
+        ...s,
+        items: s.items.map((i) => (i.uid === a.uid ? { ...i, polygons: a.polygons } : i)),
+        history: [...(s.history ?? []).slice(-49), { uid: a.uid, polygons: prev.polygons }],
+      };
+    }
+    case 'undo': {
+      const h = s.history ?? [];
+      const last = h[h.length - 1];
+      if (!last) return s;
+      return { ...s, items: s.items.map((i) => (i.uid === last.uid ? { ...i, polygons: last.polygons } : i)), history: h.slice(0, -1), selected: last.uid };
+    }
     case 'remove':
       return { ...s, items: s.items.filter((i) => i.uid !== a.uid), selected: s.selected === a.uid ? undefined : s.selected, issues: s.issues.filter((i) => i.uid !== a.uid) };
     case 'select':

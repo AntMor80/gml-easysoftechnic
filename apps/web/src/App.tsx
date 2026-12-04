@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { MapView, BASE_LABELS, type BaseLayer } from './map/MapView';
+import { MapView, BASE_LABELS, type BaseLayer, type MapMode } from './map/MapView';
 import { HISTORIC_FALLBACK, OVERLAY_LABELS, loadHistoricFlights, type OverlayId } from './map/overlays';
-import { initialState, reducer } from './lib/state';
+import { initialState, reducer, uid } from './lib/state';
 import { loadFile } from './lib/loadFile';
 import { FilesPanel } from './panels/FilesPanel';
 import { VerticesPanel } from './panels/VerticesPanel';
@@ -74,6 +74,20 @@ export function App() {
   const [fitKey, setFitKey] = useState(0);
   const [clicked, setClicked] = useState<[number, number]>();
   const [help, setHelp] = useState<HelpSection | null>(null);
+  const [mode, setMode] = useState<MapMode>('select');
+  const drawn = useRef(0);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test(t.tagName)) {
+        e.preventDefault();
+        dispatch({ type: 'undo' });
+      }
+      if (e.key === 'Escape' && !/INPUT|TEXTAREA/.test(t.tagName)) setMode('select');
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
@@ -145,13 +159,25 @@ export function App() {
         </button>
       </header>
       <main>
-        <MapView items={state.items} epsg={state.epsg} selected={state.selected} markers={markers} base={base} catastro={catastro} overlays={overlays} historic={historic} historicOpacity={historicOpacity} fitKey={fitKey} onSelect={(uid) => dispatch({ type: 'select', uid })} onMapClick={tab === 'catastro' ? setClicked : undefined} />
+        <MapView items={state.items} epsg={state.epsg} selected={state.selected} markers={markers} base={base} catastro={catastro} overlays={overlays} historic={historic} historicOpacity={historicOpacity} fitKey={fitKey} onSelect={(uid) => dispatch({ type: 'select', uid })} onMapClick={tab === 'catastro' ? setClicked : undefined}
+          mode={mode}
+          onMode={setMode}
+          onUndo={() => dispatch({ type: 'undo' })}
+          canUndo={!!state.history?.length}
+          onGeometry={(uid, polygons) => dispatch({ type: 'geometry', uid, polygons })}
+          onDrawn={(polygons) => {
+            drawn.current += 1;
+            dispatch({ type: 'add', items: [{ uid: uid(), id: `RECINTO_${drawn.current}`, role: 'parcela', polygons, source: 'Dibujado en el mapa', visible: true }] });
+            dispatch({ type: 'message', kind: 'info', text: 'Recinto dibujado. Cambia su identificador y su papel en Archivos.' });
+          }}
+          onLine={(line) => window.dispatchEvent(new CustomEvent('gml-line', { detail: line }))}
+        />
         <aside>
           <nav>
             {TABS.map((t) => <button key={t.id} className={t.id === tab ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}
           </nav>
           {tab === 'files' && <FilesPanel state={state} dispatch={dispatch} onOpen={() => input.current?.click()} />}
-          {tab === 'vertices' && <VerticesPanel item={selected} />}
+          {tab === 'vertices' && <VerticesPanel item={selected} dispatch={dispatch} />}
           {tab === 'validate' && <ValidationPanel state={state} dispatch={dispatch} />}
           {tab === 'gml' && <GmlPanel state={state} dispatch={dispatch} />}
           {tab === 'export' && <ExportPanel state={state} />}

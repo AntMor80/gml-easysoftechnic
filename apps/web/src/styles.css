@@ -97,3 +97,11 @@ button.credits { cursor: pointer; text-align: center; }
 .help-body li { margin: 3px 0; }
 .help-body section { scroll-margin-top: 8px; }
 @media (max-width: 700px) { .help-cols { grid-template-columns: 1fr; } .help-cols nav { display: none; } }
+
+.map-hint { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 5px 12px; border-radius: 6px; font-size: 12.5px; background: #212529e6; color: #fff; pointer-events: none; text-align: center; }
+.map-tools { position: absolute; top: 40px; left: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 3; }
+.map-tools button { background: var(--panel); box-shadow: 0 1px 3px rgba(0,0,0,.25); font-size: 12.5px; padding: 5px 9px; text-align: left; }
+.map-tools button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+input.coord { width: 100%; padding: 2px 4px; font-variant-numeric: tabular-nums; text-align: right; }
+.row-actions { white-space: nowrap; }
+.row-actions button { padding: 0 6px; }
