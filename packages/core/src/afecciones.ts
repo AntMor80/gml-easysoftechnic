@@ -34,7 +34,7 @@ export const AFECCIONES: AfeccionLayer[] = [
   { id: 'viasPecuarias', group: 'Medio natural', label: 'Vías pecuarias', url: 'https://iepnb.gob.es/geoserver/vias_pecuarias/rgvp_2024/wms', layers: 'rgvp_2024', attribution: MITECO },
   { id: 'redNatura', group: 'Medio natural', label: 'Red Natura 2000 (LIC/ZEC y ZEPA)', url: 'https://iepnb.gob.es/geoserver/RN2000/rn2000/wms', layers: 'rn2000', attribution: MITECO },
   { id: 'enp', group: 'Medio natural', label: 'Espacios naturales protegidos', url: 'https://iepnb.gob.es/geoserver/ENP/enp/wms', layers: 'enp', attribution: MITECO },
-  { id: 'habitats', group: 'Medio natural', label: 'Hábitats de interés comunitario', url: 'https://iepnb.gob.es/geoserver/ecosistemas/habitats_art17_2013_2018/wms', layers: 'habitats_art17_2013_2018', attribution: MITECO },
+  { id: 'hic-andalucia', group: 'Medio natural', label: 'Hábitats de interés comunitario 1:50.000 (solo Andalucía)', url: 'https://www.juntadeandalucia.es/medioambiente/mapwms/REDIAM_hic_98', layers: 'hic_98', attribution: 'Junta de Andalucía (REDIAM)' },
   { id: 'humedales', group: 'Medio natural', label: 'Inventario Español de Zonas Húmedas', url: 'https://iepnb.gob.es/geoserver/ecosistemas/iezh/wms', layers: 'iezh', attribution: MITECO },
   { id: 'ramsar', group: 'Medio natural', label: 'Humedales Ramsar', url: 'https://iepnb.gob.es/geoserver/convenio_internacional/RAMSAR/wms', layers: 'RAMSAR', attribution: MITECO },
   { id: 'iba', group: 'Medio natural', label: 'Áreas importantes para las aves (IBA)', url: 'https://iepnb.gob.es/geoserver/espacios_protegidos/ibas/wms', layers: 'ibas', attribution: MITECO },
@@ -42,7 +42,7 @@ export const AFECCIONES: AfeccionLayer[] = [
 ];
 
 /** Servidores a los que el servidor y el escritorio pueden reenviar consultas. */
-export const AFECCION_HOSTS = ['gis.miteco.gob.es', 'iepnb.gob.es', 'servicios.idee.es', 'www.ign.es'];
+export const AFECCION_HOSTS = ['gis.miteco.gob.es', 'iepnb.gob.es', 'servicios.idee.es', 'www.ign.es', 'www.juntadeandalucia.es'];
 
 export function wmsMapUrl(l: Pick<AfeccionLayer, 'url' | 'layers'>, bbox: [number, number, number, number], epsg: number, width: number, height: number): string {
   const sep = l.url.includes('?') ? '&' : '?';
