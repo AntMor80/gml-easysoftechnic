@@ -15,8 +15,8 @@ import { pdfBlob } from '../lib/pdf';
 import { charge } from '../lib/credits';
 import { runValidation } from './ValidationPanel';
 
-const KEY = 'gml-easysoftechnic:autor';
-const LOGO_KEY = 'gml-easysoftechnic:logo';
+export const KEY = 'gml-easysoftechnic:autor';
+export const LOGO_KEY = 'gml-easysoftechnic:logo';
 
 interface Form {
   nombre: string; titulacion: string; colegio: string; numeroColegiado: string; email: string; telefono: string;
@@ -26,7 +26,7 @@ interface Form {
 
 const empty: Form = { nombre: '', titulacion: 'Arquitecto', colegio: '', numeroColegiado: '', email: '', telefono: '', cliente: '', referencia: '', municipio: '', provincia: '', actuacion: '', lugar: '', superficieRegistral: '', fincaRegistral: '', registro: '', observaciones: '' };
 
-function loadAuthor(): Partial<Form> {
+export function loadAuthor(): Partial<Form> {
   try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Form>; } catch { return {}; }
 }
 

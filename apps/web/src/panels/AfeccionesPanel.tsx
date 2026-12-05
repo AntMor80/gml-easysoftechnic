@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { AFECCIONES, type AfeccionLayer } from '@gml/core';
+import { AFECCIONES, afeccionesReportDefinition, frameLayout, pnoaMapUrl, sheetSvg, wmsMapUrl, type AfeccionLayer, type AfeccionReportRow } from '@gml/core';
+import { wmsFetch } from '../lib/mapImages';
+import { composeMap } from '../lib/composeMap';
+import { pdfBlob } from '../lib/pdf';
+import { charge } from '../lib/credits';
+import { loadAuthor, LOGO_KEY } from './ReportsPanel';
 import type { State } from '../lib/state';
 import { checkAfecciones, type AfeccionResult } from '../lib/afecciones';
 import { download, safeName } from '../lib/download';
@@ -26,6 +31,47 @@ export function AfeccionesPanel({ state, custom, active, setActive }: Props) {
     setRes(undefined);
     setBusy(0);
     try { setRes(await checkAfecciones(target.flatMap((i) => i.polygons), state.epsg, layers, setBusy)); } finally { setBusy(undefined); }
+  };
+
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const pdf = async () => {
+    if (!res || !(await charge('informe'))) return;
+    setPdfBusy(true); setNote('');
+    try {
+      const W = 490, H = 280;
+      const polys = target.flatMap((i) => i.polygons);
+      const layout = frameLayout(polys.flatMap((p) => p.exterior), W, H, 0.6, 120);
+      const px = { w: 1200, h: Math.round((1200 * H) / W) };
+      const svg = sheetSvg(target.map((i) => ({ polygons: i.polygons, stroke: '#ff1a1a' })), layout);
+      const backgrounds: string[] = [];
+      const fallos: string[] = [];
+      try { backgrounds.push(await wmsFetch(pnoaMapUrl({ bbox: layout.extent, epsg: state.epsg, width: px.w, height: px.h }), true)); } catch { fallos.push('la ortofoto'); }
+      const capas = res.filter((r) => r.status === 'afecta').map((r) => r.layer);
+      for (const l of capas) {
+        try { backgrounds.push(await wmsFetch(wmsMapUrl(l, layout.extent, state.epsg, px.w, px.h), true)); } catch { fallos.push(`«${l.label}»`); }
+      }
+      const a = loadAuthor();
+      const job = state.job ?? {};
+      let logo = '';
+      try { logo = localStorage.getItem(LOGO_KEY) ?? ''; } catch { /* sin almacenamiento */ }
+      const filas: AfeccionReportRow[] = res.map((r) => ({ capa: r.layer.label, organismo: r.layer.attribution, resultado: r.status === 'afecta' ? 'Afecta' : r.status === 'no' ? 'No afecta' : 'No comprobado' }));
+      const def = afeccionesReportDefinition({
+        autor: { nombre: a.nombre || 'Técnico', titulacion: a.titulacion, colegio: a.colegio, numeroColegiado: a.numeroColegiado, email: a.email, telefono: a.telefono },
+        cliente: job.cliente ? { nombre: job.cliente } : undefined,
+        referencia: job.referencia || target[0]?.id || 'Sin referencia',
+        municipio: job.municipio, provincia: job.provincia, actuacion: job.actuacion, lugar: job.lugar, observaciones: job.observaciones,
+        epsg: state.epsg,
+        recintos: target.map((i) => ({ id: i.id, polygons: i.polygons })),
+        logo: logo || undefined,
+        filas,
+        plano: backgrounds.length ? await composeMap(backgrounds, svg, W, H) : undefined,
+        leyenda: capas.map((l) => l.label),
+        mapWidth: W, mapHeight: H,
+      });
+      download(`${safeName(job.referencia || target[0]?.id || 'parcela')}_afecciones.pdf`, await pdfBlob(def));
+      if (fallos.length) setNote(`No se han podido descargar para el plano: ${fallos.join(', ')}.`);
+    } finally { setPdfBusy(false); }
   };
 
   const csv = () => {
@@ -62,7 +108,12 @@ export function AfeccionesPanel({ state, custom, active, setActive }: Props) {
               ))}
             </tbody>
           </table>
-          <button onClick={csv}>Descargar resultado (CSV)</button>
+          <div className="row-buttons">
+            <button className="primary" disabled={pdfBusy} onClick={() => void pdf()}>{pdfBusy ? 'Preparando el informe…' : 'Informe de afecciones (PDF con plano)'}</button>
+            <button onClick={csv}>Resultado (CSV)</button>
+          </div>
+          {note && <p className="hint">{note}</p>}
+          <p className="hint">El informe usa los datos del técnico, el cliente y el logo de la pestaña Informes.</p>
           <p className="hint">Comprobación orientativa con los servicios oficiales en los vértices y puntos interiores de la parcela. No sustituye al informe del organismo competente. Las capas marcadas se dibujan también en el plano a escala (pestaña Informes).</p>
         </>
       )}

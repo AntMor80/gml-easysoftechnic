@@ -395,3 +395,54 @@ export function ageReportDefinition(data: ReportData & { imagenes: { titulo: str
     ...(data.observaciones ? [{ text: 'Observaciones', style: 'h2' } as Content, { text: data.observaciones }] : []),
   ]);
 }
+
+export interface AfeccionReportRow {
+  capa: string;
+  organismo: string;
+  resultado: 'Afecta' | 'No afecta' | 'No comprobado';
+}
+
+/** Informe de afecciones sectoriales: datos, tabla de resultados y plano con las capas consultadas. */
+export function afeccionesReportDefinition(data: ReportData & { filas: AfeccionReportRow[]; plano?: string; leyenda?: string[]; mapWidth: number; mapHeight: number }): TDocumentDefinitions {
+  const w = 490, h = (w * data.mapHeight) / data.mapWidth;
+  const afecta = data.filas.filter((r) => r.resultado === 'Afecta');
+  const nc = data.filas.filter((r) => r.resultado === 'No comprobado');
+  const sup = totalArea(data.recintos.flatMap((r) => r.polygons));
+  const conclusion = afecta.length
+    ? `La parcela queda afectada por: ${afecta.map((r) => r.capa).join('; ')}. Antes de actuar debe pedirse informe o autorización al organismo competente.`
+    : `No se ha detectado ninguna afección en las capas consultadas${nc.length ? ` (${nc.length} capa(s) no se han podido comprobar)` : ''}.`;
+  return frame(data, 'Informe de afecciones sectoriales', [
+    { text: 'Datos', style: 'h2' },
+    dataTable([...baseRows(data), ['Recintos', data.recintos.map((r) => r.id).join(', ')], ['Superficie', `${nf(sup)} m²`]]),
+    { text: 'Resultado de la consulta', style: 'h2' },
+    {
+      table: {
+        headerRows: 1,
+        widths: ['*', 150, 80],
+        body: [
+          [{ text: 'Capa', style: 'th' }, { text: 'Organismo', style: 'th' }, { text: 'Resultado', style: 'th' }],
+          ...data.filas.map((r) => [
+            r.capa,
+            { text: r.organismo, fontSize: 8 },
+            { text: r.resultado, bold: r.resultado === 'Afecta', color: r.resultado === 'Afecta' ? '#b3261e' : r.resultado === 'No afecta' ? '#1e7d32' : '#777' },
+          ]),
+        ],
+      },
+      layout: 'lightHorizontalLines',
+    },
+    ...(data.plano
+      ? [{
+          unbreakable: true,
+          stack: [
+            { text: 'Plano de situación', style: 'h2' },
+            { image: data.plano, width: w, height: h },
+            { text: `Ortofoto PNOA con las capas consultadas${data.leyenda?.length ? `: ${data.leyenda.join(', ')}` : ''}. En rojo, la parcela.`, style: 'note', margin: [0, 4, 0, 0] },
+          ],
+        } as Content]
+      : []),
+    { text: 'Conclusión', style: 'h2' },
+    { text: conclusion },
+    { text: 'Consulta orientativa hecha con los servicios cartográficos oficiales (WMS) en los vértices y en puntos interiores de la parcela. No sustituye al informe del organismo competente, que es el único vinculante.', style: 'note', margin: [0, 8, 0, 0] },
+    ...(data.observaciones ? [{ text: 'Observaciones', style: 'h2' } as Content, { text: data.observaciones }] : []),
+  ]);
+}
