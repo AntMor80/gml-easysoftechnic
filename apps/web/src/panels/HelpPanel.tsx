@@ -100,7 +100,7 @@ export function HelpPanel({ section, onClose }: { section: HelpSection; onClose:
                 <li><b>Ver todo</b> encuadra los recintos cargados.</li>
                 <li>Abajo a la izquierda se ven las coordenadas del cursor en el sistema de trabajo y la escala.</li>
                 <li>Pulsar un recinto lo selecciona y numera sus vértices.</li>
-                <li><b>Afecciones</b> (en el menú Capas): dominio público hidráulico, zonas inundables, costas, carreteras y ferrocarriles, vías pecuarias y Red Natura 2000, de los servicios oficiales. Con <i>Añadir capa WMS</i> puedes poner cualquier otro servicio, por ejemplo el planeamiento urbanístico de tu comunidad o ayuntamiento (dirección del servicio y nombre de la capa).</li>
+                <li><b>Afecciones</b> (en el menú Capas): de los servicios oficiales del Ministerio para la Transición Ecológica y del IGN. <i>Aguas</i>: dominio público hidráulico cartográfico y deslindado, zonas inundables de 10, 50, 100 y 500 años, ARPSI, masas de agua subterránea, ríos. <i>Costas</i>: deslinde del dominio público marítimo-terrestre, servidumbre de protección, zonas inundables marinas. <i>Infraestructuras</i>: carreteras y ferrocarriles. <i>Medio natural</i>: Red Natura 2000, espacios naturales protegidos, vías pecuarias, Ramsar, zonas húmedas, hábitats, aves (IBA) y Mapa Forestal. Con <i>Añadir capa WMS</i> puedes poner cualquier otro servicio, por ejemplo el planeamiento urbanístico de tu comunidad o ayuntamiento (dirección del servicio y nombre de la capa).</li>
               </ul>
             </section>
 
@@ -125,9 +125,12 @@ export function HelpPanel({ section, onClose }: { section: HelpSection; onClose:
                 <li><b>DXF</b>: polilíneas (también con arcos), líneas sueltas que formen un contorno cerrado, arcos y círculos. Los arcos se convierten en tramos rectos con 2 cm de flecha máxima, como pide el Catastro.</li>
                 <li><b>TXT / CSV</b> de coordenadas «X Y» o «nº X Y», con espacio, tabulador, coma o punto y coma; también la salida del comando <b>LIST</b> de AutoCAD copiada a un .txt.</li>
                 <li><b>GeoJSON</b>.</li>
+                <li><b>KML y KMZ</b> de Google Earth: los polígonos y las líneas cerradas, con su nombre. Se pasan solos al sistema de trabajo.</li>
+                <li><b>Shapefile</b>: un ZIP con el .shp, .dbf y .prj, o esos archivos seleccionados a la vez. El sistema se lee del .prj (ETRS89, WGS84 o ED50) y se pasa al de trabajo; el identificador sale de un campo como REFCAT, ID o NOMBRE.</li>
                 <li><b>Expediente</b> (.gmlexp) guardado con esta aplicación.</li>
               </ul>
               <p><b>Importar levantamiento (estación total / GNSS)</b>: ficheros de puntos TXT o CSV (número, X, Y, cota y código, en orden PENZD o PNEZD; se detecta solo) y Leica GSI. Los puntos con el mismo código forman un recinto, unidos en el orden en que se tomaron. Usa un código por recinto (LIN1, LIN2, EDI1…). El programa propone el papel por el código (LIN/PAR → parcela, EDI/CON → edificio, PIS → piscina) y puedes cambiarlo antes de importar.</p>
+              <p><b>Transformar coordenadas (ED50, otro huso…)</b>, al final de la pestaña: pasa los recintos de un sistema a otro, por ejemplo de un plano antiguo en ED50 a ETRS89, o de un huso a otro. Para ED50 → ETRS89 con precisión de centímetros, carga una vez la <b>rejilla oficial del IGN</b> (archivo PENR2009.gsb, que se descarga gratis del Centro de Descargas del IGN): queda guardada y se usa siempre. Sin ella se usa una transformación aproximada (unos 2 m de error).</p>
               <p>Para cada recinto puedes cambiar el <b>identificador</b>, el <b>papel</b>, mostrarlo u ocultarlo y quitarlo. El papel decide qué se hace con él:</p>
               <ul>
                 <li><b>Parcela</b>: va al GML de parcela y a los informes.</li>
@@ -139,6 +142,7 @@ export function HelpPanel({ section, onClose }: { section: HelpSection; onClose:
             <section id="ayuda-vertices">
               <h2>Vértices</h2>
               <p>Muestra del recinto seleccionado la superficie, el perímetro y la tabla de vértices con sus coordenadas y la longitud de cada lado. Es la misma numeración que aparece en el mapa y en los informes.</p>
+              <p><b>Cotas y perfil del terreno</b> (abajo): <i>Cotas de los vértices</i> consulta la altitud de cada vértice en el modelo digital del terreno del IGN (malla de 5 m) y da mínima, máxima y desnivel, descargable en CSV con X, Y, Z. <i>Perfil</i>: dibuja una línea en el mapa (doble clic para terminar) y verás el perfil del terreno con la pendiente media. Son datos orientativos, no sustituyen a un levantamiento.</p>
             </section>
 
             <section id="ayuda-validate">
@@ -207,6 +211,8 @@ export function HelpPanel({ section, onClose }: { section: HelpSection; onClose:
                 <li><b>Representación gráfica para notaría y registro</b>.</li>
                 <li><b>Plano a escala</b> (PDF A4 o A3, horizontal o vertical): ortofoto y Catastro de fondo (y las afecciones que tengas activadas), cuadrícula UTM, norte, escala gráfica y cajetín con tu logo, tus datos, título y número de plano. La escala se elige sola o la fijas tú (1:100 a 1:25.000). Imprímelo a tamaño real (100 %) para conservar la escala.</li>
                 <li><b>Afección a colindantes</b>: compara tu parcela medida con la catastral y calcula cuánto cede o recibe cada colindante, con plano en colores y la conclusión para el procedimiento del art. 199 de la Ley Hipotecaria. Necesita tu parcela (papel «parcela») y, de la pestaña Catastro, la parcela actual y sus colindantes.</li>
+                <li><b>Linderos</b>: la descripción literal de los linderos para la escritura («Norte, en línea de 25,30 m, con la parcela…»), con rumbo, longitud y colindante de cada tramo, empezando por el vértice 1. Se copia o se descarga en TXT, y va también en la representación gráfica para notaría y registro.</li>
+                <li><b>Antigüedad de la edificación</b>: la edificación (papel «edificio» o «piscina») sobre los vuelos históricos que marques (vuelo americano, PNOA de cada año…) y sobre la ortofoto actual, con una conclusión. Sirve para acreditar desde cuándo existe una construcción.</li>
                 <li><b>Paquete completo (ZIP)</b>: GML de parcela y de edificio, CSV, Excel, KML y los cinco documentos.</li>
               </ul>
               <p>El <b>logo</b> se añade en el apartado Técnico (PNG o JPG, hasta 400 KB) y sale en todos los documentos.</p>
@@ -223,7 +229,7 @@ export function HelpPanel({ section, onClose }: { section: HelpSection; onClose:
                 <li>Esta pestaña necesita conexión. En el archivo HTML de prueba no funciona porque el Catastro bloquea esas consultas; sí funciona con iniciar-web.bat, en la web publicada y en la aplicación de escritorio.</li>
               </ul>
               <h3>Afecciones sectoriales</h3>
-              <p>Marca las capas (aguas, costas, infraestructuras, medio natural y las que hayas añadido) para verlas en el mapa, y pulsa <b>Comprobar</b>: el programa pregunta a cada servicio oficial si hay algo en los vértices y en puntos interiores de la parcela, y responde «Afecta», «No afecta» o «No comprobado» (si el servicio no responde). El resultado se descarga en CSV. Es orientativo: el informe vinculante lo emite el organismo competente (confederación hidrográfica, Costas, carreteras, medio ambiente…).</p>
+              <p>Marca las capas (aguas, costas, infraestructuras, medio natural y las que hayas añadido) para verlas en el mapa, y pulsa <b>Comprobar</b>: el programa pregunta a cada servicio oficial si hay algo en los vértices y en puntos interiores de la parcela, y responde «Afecta», «No afecta» o «No comprobado» (si el servicio no responde). El resultado se descarga en CSV o como <b>informe de afecciones en PDF</b>, con la tabla de resultados, un plano de situación sobre la ortofoto con las capas que afectan, la conclusión y tus datos y logo de la pestaña Informes. Es orientativo: el informe vinculante lo emite el organismo competente (confederación hidrográfica, Costas, carreteras, medio ambiente…).</p>
             </section>
 
             <section id="ayuda-expedientes">
